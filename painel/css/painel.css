@@ -1371,3 +1371,289 @@ input:focus-visible {
     padding: 13px;
   }
 }
+
+/* =========================================
+   LOGIN - RESPONSIVIDADE MOBILE
+========================================= */
+
+.login-heading h2 {
+  font-size: 34px;
+  line-height: 1.2;
+  margin: 15px 0 10px;
+  letter-spacing: -1px;
+}
+
+.logo {
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.5px;
+}
+
+.logo-light {
+  color: var(--lime);
+}
+
+.login-visual-content {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.login-visual-text {
+  margin: auto 0;
+  max-width: 480px;
+}
+
+.login-visual-text h1 {
+  font-size: clamp(38px, 4vw, 58px);
+  line-height: 1.12;
+  letter-spacing: -2px;
+  margin: 22px 0;
+}
+
+.login-visual-text h1 span {
+  display: block;
+  color: var(--lime);
+}
+
+.login-visual-text p {
+  max-width: 390px;
+  color: var(--text-secondary);
+  font-size: 15px;
+  line-height: 1.8;
+}
+
+.login-visual-footer {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.login-visual-footer p {
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.visual-line {
+  width: 35px;
+  height: 2px;
+  background: var(--lime);
+  flex-shrink: 0;
+}
+
+.login-decoration {
+  position: absolute;
+  border: 1px solid #b7f34a15;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.decoration-one {
+  width: 380px;
+  height: 380px;
+  right: -150px;
+  bottom: -140px;
+}
+
+.decoration-two {
+  width: 240px;
+  height: 240px;
+  right: -80px;
+  bottom: -70px;
+}
+
+.login-visual {
+  position: relative;
+  overflow: hidden;
+}
+
+.login-form-section {
+  min-width: 0;
+}
+
+.login-mobile-logo {
+  display: none;
+}
+
+/* =========================================
+   HEADER FIXO DO PAINEL
+========================================= */
+
+.dashboard-header {
+  position: sticky;
+  top: 0;
+  z-index: 80;
+  background: #121410;
+}
+
+/* =========================================
+   LOGIN - TABLETS E CELULARES
+========================================= */
+
+@media (max-width: 850px) {
+  .login-layout {
+    grid-template-columns: 1fr;
+    min-height: 100vh;
+  }
+
+  .login-visual {
+    display: none;
+  }
+
+  .login-form-section {
+    min-height: 100vh;
+    min-height: 100svh;
+    padding: 45px 25px;
+    flex-direction: column;
+    justify-content: center;
+    background:
+      radial-gradient(
+        circle at 50% 0%,
+        #29351b 0,
+        transparent 45%
+      ),
+      var(--bg);
+  }
+
+  .login-form-container {
+    width: 100%;
+    max-width: 430px;
+    padding: 38px;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    box-shadow: 0 25px 70px #0005;
+  }
+
+  .login-mobile-logo {
+    display: block;
+    margin-bottom: 42px;
+  }
+
+  .login-heading {
+    margin-bottom: 30px;
+  }
+
+  .login-heading h2 {
+    font-size: 30px;
+  }
+
+  .login-copyright {
+    margin-top: 25px;
+    text-align: center;
+  }
+}
+
+/* =========================================
+   LOGIN - CELULARES
+========================================= */
+
+@media (max-width: 600px) {
+  .login-form-section {
+    padding: 25px 17px;
+  }
+
+  .login-form-container {
+    max-width: 100%;
+    padding: 28px 22px;
+    border-radius: 16px;
+  }
+
+  .login-mobile-logo {
+    margin-bottom: 35px;
+  }
+
+  .login-heading {
+    margin-bottom: 27px;
+  }
+
+  .login-heading h2 {
+    font-size: 27px;
+    margin-top: 12px;
+  }
+
+  .login-heading p {
+    font-size: 13px;
+    line-height: 1.7;
+  }
+
+  .section-tag {
+    font-size: 9px;
+  }
+
+  .login-form {
+    gap: 19px;
+  }
+
+  .form-group {
+    gap: 10px;
+  }
+
+  .form-group label {
+    font-size: 12px;
+  }
+
+  .input-wrapper {
+    height: 54px;
+    padding: 0 13px;
+  }
+
+  .input-wrapper input {
+    font-size: 13px;
+  }
+
+  .login-button {
+    height: 54px;
+    font-size: 13px;
+  }
+
+  .login-security {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    line-height: 1.6;
+    font-size: 11px;
+    margin-top: 23px;
+  }
+
+  .login-security svg {
+    flex-shrink: 0;
+  }
+
+  .back-to-site {
+    font-size: 12px;
+    margin-top: 23px;
+  }
+
+  .login-copyright {
+    font-size: 10px;
+    line-height: 1.6;
+    padding: 0 10px;
+  }
+}
+
+/* =========================================
+   LOGIN - TELAS MUITO PEQUENAS
+========================================= */
+
+@media (max-width: 360px) {
+  .login-form-section {
+    padding: 16px 12px;
+  }
+
+  .login-form-container {
+    padding: 24px 17px;
+  }
+
+  .login-mobile-logo {
+    margin-bottom: 28px;
+  }
+
+  .login-heading h2 {
+    font-size: 24px;
+  }
+}
