@@ -1,0 +1,573 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#10110f">
+
+  <title>Painel Administrativo | BarberAgenda</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="css/painel.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+</head>
+
+<body class="dashboard-page">
+
+  <div class="dashboard-layout">
+
+    <!-- MENU LATERAL -->
+    <aside class="sidebar" id="sidebar">
+
+      <div class="sidebar-header">
+
+        <a href="../index.html" class="logo">
+          <span class="logo-icon">
+            <i class="fa-solid fa-scissors"></i>
+          </span>
+
+          <span>
+            <strong>Barber<span>Agenda</span></strong>
+            <small>PAINEL ADMINISTRATIVO</small>
+          </span>
+        </a>
+
+        <button class="sidebar-close" id="sidebar-close" aria-label="Fechar menu">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+
+      </div>
+
+      <div class="sidebar-section">
+
+        <span class="sidebar-label">MENU PRINCIPAL</span>
+
+        <nav class="sidebar-nav">
+
+          <a href="index.html" class="nav-link active">
+            <i class="fa-solid fa-chart-pie"></i>
+            <span>Visão geral</span>
+          </a>
+
+          <a href="#appointments-section" class="nav-link">
+            <i class="fa-regular fa-calendar-check"></i>
+            <span>Agendamentos</span>
+          </a>
+
+          <a href="#schedule-section" class="nav-link">
+            <i class="fa-regular fa-clock"></i>
+            <span>Horários</span>
+          </a>
+
+        </nav>
+
+      </div>
+
+      <div class="sidebar-section sidebar-bottom">
+
+        <span class="sidebar-label">SISTEMA</span>
+
+        <nav class="sidebar-nav">
+
+          <a href="#settings-section" class="nav-link">
+            <i class="fa-solid fa-gear"></i>
+            <span>Configurações</span>
+          </a>
+
+          <button class="nav-link logout-link" id="logout-button">
+            <i class="fa-solid fa-arrow-right-from-bracket"></i>
+            <span>Sair da conta</span>
+          </button>
+
+        </nav>
+
+      </div>
+
+      <div class="sidebar-footer">
+
+        <div class="sidebar-status">
+          <span class="status-indicator"></span>
+          <span>Sistema conectado</span>
+        </div>
+
+        <small>BarberAgenda © <span id="dashboard-year"></span></small>
+
+      </div>
+
+    </aside>
+
+    <!-- CONTEÚDO PRINCIPAL -->
+    <main class="dashboard-main">
+
+      <!-- CABEÇALHO -->
+      <header class="dashboard-header">
+
+        <div class="header-left">
+
+          <button class="menu-toggle" id="menu-toggle" aria-label="Abrir menu">
+            <i class="fa-solid fa-bars"></i>
+          </button>
+
+          <div>
+            <span class="header-eyebrow">PAINEL DE CONTROLE</span>
+            <h1>Visão geral</h1>
+          </div>
+
+        </div>
+
+        <div class="header-right">
+
+          <div class="header-date">
+            <i class="fa-regular fa-calendar"></i>
+            <span id="current-date">Carregando data...</span>
+          </div>
+
+          <div class="admin-profile">
+
+            <div class="admin-avatar">
+              <i class="fa-solid fa-user"></i>
+            </div>
+
+            <div class="admin-info">
+              <strong>Administrador</strong>
+              <small>Proprietário</small>
+            </div>
+
+          </div>
+
+        </div>
+
+      </header>
+
+      <!-- ÁREA DO DASHBOARD -->
+      <div class="dashboard-content">
+
+        <!-- BOAS-VINDAS -->
+        <section class="welcome-section">
+
+          <div>
+            <span class="section-tag">SEU NEGÓCIO EM UM SÓ LUGAR</span>
+
+            <h2>Olá, proprietário.</h2>
+
+            <p>
+              Aqui está o resumo dos atendimentos e da agenda da sua barbearia.
+            </p>
+          </div>
+
+          <a href="../index.html" target="_blank" class="primary-action">
+            <i class="fa-solid fa-arrow-up-right-from-square"></i>
+            Ver página de agendamento
+          </a>
+
+        </section>
+
+        <!-- INDICADORES -->
+        <section class="stats-grid">
+
+          <article class="stat-card">
+
+            <div class="stat-top">
+              <span>Agendamentos de hoje</span>
+
+              <div class="stat-icon lime">
+                <i class="fa-solid fa-calendar-day"></i>
+              </div>
+            </div>
+
+            <div class="stat-value" id="stat-today">--</div>
+
+            <small>Total de horários reservados para hoje</small>
+
+          </article>
+
+          <article class="stat-card">
+
+            <div class="stat-top">
+              <span>Pendentes</span>
+
+              <div class="stat-icon orange">
+                <i class="fa-regular fa-hourglass-half"></i>
+              </div>
+            </div>
+
+            <div class="stat-value" id="stat-pending">--</div>
+
+            <small>Aguardando confirmação</small>
+
+          </article>
+
+          <article class="stat-card">
+
+            <div class="stat-top">
+              <span>Confirmados</span>
+
+              <div class="stat-icon green">
+                <i class="fa-solid fa-circle-check"></i>
+              </div>
+            </div>
+
+            <div class="stat-value" id="stat-confirmed">--</div>
+
+            <small>Atendimentos confirmados</small>
+
+          </article>
+
+          <article class="stat-card">
+
+            <div class="stat-top">
+              <span>Total de clientes</span>
+
+              <div class="stat-icon blue">
+                <i class="fa-solid fa-users"></i>
+              </div>
+            </div>
+
+            <div class="stat-value" id="stat-clients">--</div>
+
+            <small>Clientes registrados nos agendamentos</small>
+
+          </article>
+
+        </section>
+
+        <!-- GERENCIAMENTO DE AGENDAMENTOS -->
+        <section class="appointments-section" id="appointments-section">
+
+          <div class="section-heading">
+
+            <div>
+              <span class="section-tag">GERENCIAMENTO</span>
+              <h2>Agendamentos</h2>
+              <p>Visualize e gerencie os horários reservados.</p>
+            </div>
+
+            <button class="secondary-action" id="refresh-appointments">
+              <i class="fa-solid fa-rotate"></i>
+              Atualizar
+            </button>
+
+          </div>
+
+          <!-- FILTROS -->
+          <div class="appointments-toolbar">
+
+            <div class="filter-group">
+
+              <button class="filter-button active" data-filter="todos">
+                Todos
+              </button>
+
+              <button class="filter-button" data-filter="pendente">
+                Pendentes
+              </button>
+
+              <button class="filter-button" data-filter="confirmado">
+                Confirmados
+              </button>
+
+              <button class="filter-button" data-filter="cancelado">
+                Cancelados
+              </button>
+
+            </div>
+
+            <div class="date-filter">
+
+              <i class="fa-regular fa-calendar"></i>
+
+              <input
+                type="date"
+                id="appointment-date-filter"
+                aria-label="Filtrar agendamentos por data"
+              >
+
+            </div>
+
+          </div>
+
+          <!-- TABELA -->
+          <div class="table-container">
+
+            <table class="appointments-table">
+
+              <thead>
+                <tr>
+                  <th>CLIENTE</th>
+                  <th>SERVIÇO</th>
+                  <th>DATA</th>
+                  <th>HORÁRIO</th>
+                  <th>STATUS</th>
+                  <th>AÇÕES</th>
+                </tr>
+              </thead>
+
+              <tbody id="appointments-list">
+
+                <tr>
+                  <td colspan="6" class="table-loading">
+                    <i class="fa-solid fa-circle-notch fa-spin"></i>
+                    Carregando agendamentos...
+                  </td>
+                </tr>
+
+              </tbody>
+
+            </table>
+
+          </div>
+
+          <div class="table-footer">
+            <span id="appointments-count">Carregando registros...</span>
+          </div>
+
+        </section>
+
+        <!-- PRÓXIMOS HORÁRIOS E RESUMO -->
+        <section class="bottom-grid">
+
+          <div class="content-card" id="schedule-section">
+
+            <div class="card-heading">
+
+              <div>
+                <span class="section-tag">AGENDA</span>
+                <h2>Próximos horários</h2>
+              </div>
+
+              <i class="fa-regular fa-clock card-heading-icon"></i>
+
+            </div>
+
+            <div class="upcoming-list" id="upcoming-list">
+
+              <div class="empty-state">
+                <i class="fa-regular fa-calendar"></i>
+                <p>Carregando próximos horários...</p>
+              </div>
+
+            </div>
+
+          </div>
+
+          <div class="content-card daily-card">
+
+            <div class="card-heading">
+
+              <div>
+                <span class="section-tag">ACOMPANHAMENTO</span>
+                <h2>Resumo do dia</h2>
+              </div>
+
+              <i class="fa-solid fa-chart-simple card-heading-icon"></i>
+
+            </div>
+
+            <div class="daily-summary">
+
+              <div class="summary-item">
+                <span>Reservados</span>
+                <strong id="daily-total">--</strong>
+              </div>
+
+              <div class="summary-item">
+                <span>Pendentes</span>
+                <strong id="daily-pending">--</strong>
+              </div>
+
+              <div class="summary-item">
+                <span>Confirmados</span>
+                <strong id="daily-confirmed">--</strong>
+              </div>
+
+              <div class="summary-item">
+                <span>Cancelados</span>
+                <strong id="daily-cancelled">--</strong>
+              </div>
+
+            </div>
+
+          </div>
+
+        </section>
+
+        <!-- CONFIGURAÇÕES -->
+        <section class="content-card settings-placeholder" id="settings-section">
+
+          <div class="card-heading">
+
+            <div>
+              <span class="section-tag">PERSONALIZAÇÃO</span>
+              <h2>Configurações da agenda</h2>
+
+              <p>
+                As opções de funcionamento da barbearia serão configuradas nesta área.
+              </p>
+            </div>
+
+            <i class="fa-solid fa-gear card-heading-icon"></i>
+
+          </div>
+
+          <div class="settings-preview">
+
+            <div>
+              <i class="fa-regular fa-calendar-days"></i>
+              <span>Dias de funcionamento</span>
+            </div>
+
+            <div>
+              <i class="fa-regular fa-clock"></i>
+              <span>Horários de atendimento</span>
+            </div>
+
+            <div>
+              <i class="fa-solid fa-ban"></i>
+              <span>Bloqueio de datas e horários</span>
+            </div>
+
+          </div>
+
+        </section>
+
+        <!-- RODAPÉ -->
+        <footer class="dashboard-footer">
+          <span>BarberAgenda</span>
+          <span>Organize sua agenda. Simplifique seus atendimentos.</span>
+        </footer>
+
+      </div>
+
+    </main>
+
+  </div>
+
+  <!-- JANELA DE DETALHES DO AGENDAMENTO -->
+  <div
+    class="appointment-modal"
+    id="appointment-modal"
+    aria-hidden="true"
+  >
+
+    <div class="appointment-modal-overlay" data-close-modal></div>
+
+    <div
+      class="appointment-modal-content"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="appointment-modal-title"
+      tabindex="-1"
+    >
+
+      <div class="appointment-modal-header">
+
+        <div>
+          <span class="section-tag">INFORMAÇÕES DO CLIENTE</span>
+          <h2 id="appointment-modal-title">Detalhes do agendamento</h2>
+        </div>
+
+        <button
+          type="button"
+          class="appointment-modal-close"
+          id="close-appointment-modal"
+          aria-label="Fechar detalhes"
+          data-close-modal
+        >
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+
+      </div>
+
+      <div class="appointment-modal-body">
+
+        <div class="appointment-detail-item">
+          <span class="detail-label">
+            <i class="fa-solid fa-user"></i>
+            Cliente
+          </span>
+          <strong id="detail-name">--</strong>
+        </div>
+
+        <div class="appointment-detail-item">
+          <span class="detail-label">
+            <i class="fa-solid fa-phone"></i>
+            Telefone
+          </span>
+          <strong id="detail-phone">--</strong>
+        </div>
+
+        <div class="appointment-detail-item">
+          <span class="detail-label">
+            <i class="fa-solid fa-scissors"></i>
+            Serviço
+          </span>
+          <strong id="detail-service">--</strong>
+        </div>
+
+        <div class="appointment-detail-grid">
+
+          <div class="appointment-detail-item">
+            <span class="detail-label">
+              <i class="fa-regular fa-calendar"></i>
+              Data
+            </span>
+            <strong id="detail-date">--</strong>
+          </div>
+
+          <div class="appointment-detail-item">
+            <span class="detail-label">
+              <i class="fa-regular fa-clock"></i>
+              Horário
+            </span>
+            <strong id="detail-time">--</strong>
+          </div>
+
+        </div>
+
+        <div class="appointment-detail-item">
+          <span class="detail-label">
+            <i class="fa-regular fa-note-sticky"></i>
+            Observações
+          </span>
+          <p id="detail-notes">Nenhuma observação informada.</p>
+        </div>
+
+        <div class="appointment-detail-item">
+          <span class="detail-label">
+            <i class="fa-solid fa-circle-info"></i>
+            Status do agendamento
+          </span>
+          <span id="detail-status" class="status-badge pendente">
+            Pendente
+          </span>
+        </div>
+
+      </div>
+
+      <div class="appointment-modal-footer">
+        <button
+          type="button"
+          class="secondary-action"
+          data-close-modal
+        >
+          Fechar
+        </button>
+      </div>
+
+    </div>
+
+  </div>
+
+  <!-- SOBREPOSIÇÃO DO MENU MOBILE -->
+  <div class="sidebar-overlay" id="sidebar-overlay"></div>
+
+  <!-- JAVASCRIPT -->
+  <script type="module" src="js/painel.js"></script>
+
+</body>
+</html>

@@ -1,0 +1,424 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <meta name="theme-color" content="#f7f8f5">
+    <meta name="description" content="Agende seu horário na nossa barbearia de forma rápida e simples.">
+
+    <title>BarberAgenda | Agende seu horário</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body>
+
+    <!-- CABEÇALHO -->
+    <header class="header">
+        <div class="container header-content">
+
+            <a href="#" class="logo">
+                <span class="logo-icon">B.</span>
+                <span>Barber<span class="logo-light">Agenda</span></span>
+            </a>
+
+            <a href="#agendamento" class="header-link">
+                Agendar horário
+                <span>↗</span>
+            </a>
+
+        </div>
+    </header>
+
+
+    <!-- CONTEÚDO PRINCIPAL -->
+    <main>
+
+        <!-- HERO -->
+        <section class="hero">
+            <div class="container hero-content">
+
+                <div class="hero-text">
+
+                    <div class="status">
+                        <span class="status-dot"></span>
+                        AGENDAMENTOS ONLINE
+                    </div>
+
+                    <h1>
+                        Seu próximo
+                        <span>corte começa aqui.</span>
+                    </h1>
+
+                    <p>
+                        Escolha seu serviço, encontre o melhor horário
+                        e reserve seu atendimento em poucos segundos.
+                    </p>
+
+                    <a href="#agendamento" class="primary-button">
+                        Agendar meu horário
+                        <span>→</span>
+                    </a>
+
+                    <div class="hero-note">
+                        <span>✓</span>
+                        Agendamento simples e sem complicação
+                    </div>
+
+                </div>
+
+                <div class="hero-visual">
+                    <div class="hero-image">
+                        <div class="image-overlay"></div>
+
+                        <div class="image-label">
+                            <span>BARBER SHOP</span>
+                            <strong>Seu estilo, sua identidade.</strong>
+                        </div>
+                    </div>
+
+                    <div class="floating-card">
+                        <span class="floating-icon">✦</span>
+                        <div>
+                            <strong>Seu horário</strong>
+                            <small>Reservado em poucos cliques</small>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+
+        <!-- SERVIÇOS -->
+                <div class="section-heading">
+                    <div>
+                        <h2> NOSSOS SERVIÇOS</h2>
+                    </div>
+
+                    <p>
+                        Atendimento pensado para valorizar
+                        seu estilo.
+                    </p>
+                </div>
+
+                <div class="services-grid" id="services-list">
+                    <!-- Serviços serão carregados pelo JavaScript -->
+                </div>
+
+            </div>
+        </section>
+
+
+        <!-- AGENDAMENTO -->
+        <section class="booking" id="agendamento">
+            <div class="container">
+
+                <div class="section-heading">
+                    <div>
+                        <span class="section-tag">RESERVA ONLINE</span>
+                        <h2>Agende seu horário</h2>
+                    </div>
+
+                    <p>
+                        Preencha as informações e escolha
+                        o melhor momento para seu atendimento.
+                    </p>
+                </div>
+
+
+                <div class="booking-container">
+
+                    <!-- ETAPAS -->
+                    <div class="booking-progress">
+
+                        <div class="progress-step active" data-step="1">
+                            <span>01</span>
+                            <div>
+                                <strong>Serviço</strong>
+                                <small>Escolha o atendimento</small>
+                            </div>
+                        </div>
+
+                        <div class="progress-line"></div>
+
+                        <div class="progress-step" data-step="2">
+                            <span>02</span>
+                            <div>
+                                <strong>Data e horário</strong>
+                                <small>Escolha sua disponibilidade</small>
+                            </div>
+                        </div>
+
+                        <div class="progress-line"></div>
+
+                        <div class="progress-step" data-step="3">
+                            <span>03</span>
+                            <div>
+                                <strong>Seus dados</strong>
+                                <small>Informe seus dados</small>
+                            </div>
+                        </div>
+
+                    </div>
+
+
+                    <!-- FORMULÁRIO -->
+                    <div class="booking-content">
+
+                        <form id="booking-form">
+
+                            <!-- ETAPA 1 -->
+                            <div class="booking-step active" data-content="1">
+
+                                <div class="step-heading">
+                                    <span>ETAPA 01</span>
+                                    <h3>Qual serviço deseja?</h3>
+                                    <p>Selecione o serviço que deseja realizar.</p>
+                                </div>
+
+                                <div class="service-options" id="booking-services">
+                                    <!-- Serviços carregados pelo JavaScript -->
+                                </div>
+
+                                <button type="button" class="primary-button next-step" disabled>
+                                    Continuar
+                                    <span>→</span>
+                                </button>
+
+                            </div>
+
+
+                            <!-- ETAPA 2 -->
+                            <div class="booking-step" data-content="2">
+
+                                <div class="step-heading">
+                                    <span>ETAPA 02</span>
+                                    <h3>Escolha data e horário</h3>
+                                    <p>Veja os dias e horários disponíveis.</p>
+                                </div>
+
+                                <div class="calendar-wrapper">
+
+                                    <div class="calendar-header">
+
+                                        <button type="button" id="prev-month" aria-label="Mês anterior">
+                                            ←
+                                        </button>
+
+                                        <strong id="calendar-month">
+                                            Carregando...
+                                        </strong>
+
+                                        <button type="button" id="next-month" aria-label="Próximo mês">
+                                            →
+                                        </button>
+
+                                    </div>
+
+                                    <div class="calendar-weekdays">
+                                        <span>Dom</span>
+                                        <span>Seg</span>
+                                        <span>Ter</span>
+                                        <span>Qua</span>
+                                        <span>Qui</span>
+                                        <span>Sex</span>
+                                        <span>Sáb</span>
+                                    </div>
+
+                                    <div class="calendar-days" id="calendar-days">
+                                        <!-- Dias gerados pelo JavaScript -->
+                                    </div>
+
+                                </div>
+
+                                <div class="time-wrapper">
+
+                                    <div class="time-heading">
+                                        <h4>Horários disponíveis</h4>
+                                        <span id="selected-date-label">
+                                            Selecione uma data
+                                        </span>
+                                    </div>
+
+                                    <div class="time-options" id="time-options">
+
+                                        <p class="empty-message">
+                                            Primeiro escolha uma data.
+                                        </p>
+
+                                    </div>
+
+                                </div>
+
+                                <div class="booking-actions">
+
+                                    <button type="button" class="secondary-button prev-step">
+                                        ← Voltar
+                                    </button>
+
+                                    <button type="button" class="primary-button next-step" disabled>
+                                        Continuar
+                                        <span>→</span>
+                                    </button>
+
+                                </div>
+
+                            </div>
+
+
+                            <!-- ETAPA 3 -->
+                            <div class="booking-step" data-content="3">
+
+                                <div class="step-heading">
+                                    <span>ETAPA 03</span>
+                                    <h3>Seus dados</h3>
+                                    <p>Precisamos de algumas informações para confirmar sua reserva.</p>
+                                </div>
+
+                                <div class="selected-booking" id="booking-summary">
+                                    <!-- Resumo carregado pelo JavaScript -->
+                                </div>
+
+                                <div class="form-fields">
+
+                                    <div class="form-group">
+                                        <label for="customer-name">Seu nome</label>
+
+                                        <input
+                                            type="text"
+                                            id="customer-name"
+                                            name="name"
+                                            placeholder="Digite seu nome completo"
+                                            required
+                                            maxlength="100"
+                                        >
+                                    </div>
+
+                                    <div class="form-group">
+                                        <label for="customer-phone">WhatsApp</label>
+
+                                        <input
+                                            type="tel"
+                                            id="customer-phone"
+                                            name="phone"
+                                            placeholder="(00) 00000-0000"
+                                            required
+                                            maxlength="15"
+                                        >
+                                    </div>
+
+                                    <div class="form-group">
+                                        <label for="customer-notes">
+                                            Observações
+                                            <span>(opcional)</span>
+                                        </label>
+
+                                        <textarea
+                                            id="customer-notes"
+                                            name="notes"
+                                            placeholder="Alguma observação sobre seu atendimento?"
+                                            rows="3"
+                                            maxlength="300"
+                                        ></textarea>
+                                    </div>
+
+                                </div>
+
+                                <div class="booking-actions">
+
+                                    <button type="button" class="secondary-button prev-step">
+                                        ← Voltar
+                                    </button>
+
+                                    <button type="submit" class="primary-button" id="confirm-booking">
+                                        Confirmar agendamento
+                                        <span>→</span>
+                                    </button>
+
+                                </div>
+
+                            </div>
+
+                        </form>
+
+
+                        <!-- CONFIRMAÇÃO -->
+                        <div class="booking-success" id="booking-success" hidden>
+
+                            <div class="success-icon">✓</div>
+
+                            <span class="section-tag">RESERVA REALIZADA</span>
+
+                            <h3>Agendamento enviado!</h3>
+
+                            <p>
+                                Seu horário foi reservado.
+                                Confira os detalhes abaixo.
+                            </p>
+
+                            <div id="success-details"></div>
+
+                            <a href="#agendamento" class="secondary-button" id="new-booking">
+                                Fazer outro agendamento
+                            </a>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </div>
+        </section>
+
+
+        <!-- RODAPÉ -->
+        <section class="footer">
+            <div class="container footer-content">
+
+                <a href="#" class="logo">
+                    <span class="logo-icon">B.</span>
+                    <span>Barber<span class="logo-light">Agenda</span></span>
+                </a>
+
+                <p>
+                    Seu estilo merece seu melhor horário.
+                </p>
+
+                <span class="copyright">
+                    © <span id="current-year"></span> BarberAgenda.
+                    Todos os direitos reservados.
+                </span>
+
+            </div>
+        </section>
+
+    </main>
+
+
+    <!-- BOTÃO FLUTUANTE DO WHATSAPP -->
+    <a
+        href="https://wa.me/5582994114133"
+        class="whatsapp-float"
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="Fale conosco pelo WhatsApp"
+        title="Fale conosco pelo WhatsApp"
+    >
+        <span class="whatsapp-icon" aria-hidden="true">✆</span>
+        <span class="whatsapp-text">Fale conosco</span>
+    </a>
+
+
+    <script type="module" src="js/booking.js"></script>
+
+</body>
+</html>
