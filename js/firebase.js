@@ -25,6 +25,14 @@ import {
     runTransaction
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
 
+import {
+    getStorage,
+    ref as storageRef,
+    uploadBytes,
+    getDownloadURL,
+    deleteObject
+} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-storage.js";
+
 
 /* =========================================
    FIREBASE CONFIG
@@ -60,6 +68,7 @@ const auth = getAuth(app);
 ========================================= */
 
 const database = getDatabase(app);
+const storage = getStorage(app);
 
 
 /* =========================================
@@ -70,6 +79,7 @@ export {
     app,
     auth,
     database,
+    storage,
 
     ref,
     set,
@@ -82,6 +92,9 @@ export {
     query,
     orderByChild,
     equalTo,
-
-    runTransaction
+    runTransaction,
+    storageRef,
+    uploadBytes,
+    getDownloadURL,
+    deleteObject
 };

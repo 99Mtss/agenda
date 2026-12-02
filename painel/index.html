@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#10110f">
+  <meta name="theme-color" content="#f5f1eb">
 
   <title>Painel Administrativo | BarberAgenda</title>
 
@@ -25,78 +25,46 @@
     <aside class="sidebar" id="sidebar">
 
       <div class="sidebar-header">
-
         <a href="../index.html" class="logo">
           <span class="logo-icon">
             <i class="fa-solid fa-scissors"></i>
           </span>
-
-          <span>
-            <strong>Barber<span>Agenda</span></strong>
-            <small>PAINEL ADMINISTRATIVO</small>
-          </span>
+          <strong>Barber<span>Agenda</span></strong>
         </a>
-
         <button class="sidebar-close" id="sidebar-close" aria-label="Fechar menu">
           <i class="fa-solid fa-xmark"></i>
         </button>
-
       </div>
 
-      <div class="sidebar-section">
+      <nav class="sidebar-nav" aria-label="Navegação principal">
+        <a
+          href="#appointments-section"
+          class="nav-link active"
+          data-panel-view="appointments"
+          data-title="Painel de agendamentos"
+          aria-current="page"
+        >
+          <i class="fa-regular fa-calendar-check"></i>
+          <span>Agendamentos</span>
+        </a>
+        <a
+          href="#settings-section"
+          class="nav-link"
+          data-panel-view="settings"
+          data-title="Configurações"
+        >
+          <i class="fa-solid fa-gear"></i>
+          <span>Configurações</span>
+        </a>
+      </nav>
 
-        <span class="sidebar-label">MENU PRINCIPAL</span>
-
+      <div class="sidebar-bottom">
         <nav class="sidebar-nav">
-
-          <a href="index.html" class="nav-link active">
-            <i class="fa-solid fa-chart-pie"></i>
-            <span>Visão geral</span>
-          </a>
-
-          <a href="#appointments-section" class="nav-link">
-            <i class="fa-regular fa-calendar-check"></i>
-            <span>Agendamentos</span>
-          </a>
-
-          <a href="#schedule-section" class="nav-link">
-            <i class="fa-regular fa-clock"></i>
-            <span>Horários</span>
-          </a>
-
-        </nav>
-
-      </div>
-
-      <div class="sidebar-section sidebar-bottom">
-
-        <span class="sidebar-label">SISTEMA</span>
-
-        <nav class="sidebar-nav">
-
-          <a href="#settings-section" class="nav-link">
-            <i class="fa-solid fa-gear"></i>
-            <span>Configurações</span>
-          </a>
-
           <button class="nav-link logout-link" id="logout-button">
             <i class="fa-solid fa-arrow-right-from-bracket"></i>
-            <span>Sair da conta</span>
+            <span>Sair</span>
           </button>
-
         </nav>
-
-      </div>
-
-      <div class="sidebar-footer">
-
-        <div class="sidebar-status">
-          <span class="status-indicator"></span>
-          <span>Sistema conectado</span>
-        </div>
-
-        <small>BarberAgenda © <span id="dashboard-year"></span></small>
-
       </div>
 
     </aside>
@@ -113,33 +81,7 @@
             <i class="fa-solid fa-bars"></i>
           </button>
 
-          <div>
-            <span class="header-eyebrow">PAINEL DE CONTROLE</span>
-            <h1>Visão geral</h1>
-          </div>
-
-        </div>
-
-        <div class="header-right">
-
-          <div class="header-date">
-            <i class="fa-regular fa-calendar"></i>
-            <span id="current-date">Carregando data...</span>
-          </div>
-
-          <div class="admin-profile">
-
-            <div class="admin-avatar">
-              <i class="fa-solid fa-user"></i>
-            </div>
-
-            <div class="admin-info">
-              <strong>Administrador</strong>
-              <small>Proprietário</small>
-            </div>
-
-          </div>
-
+          <h1 id="page-title">Painel de agendamentos</h1>
         </div>
 
       </header>
@@ -147,104 +89,12 @@
       <!-- ÁREA DO DASHBOARD -->
       <div class="dashboard-content">
 
-        <!-- BOAS-VINDAS -->
-        <section class="welcome-section">
-
-          <div>
-            <span class="section-tag">SEU NEGÓCIO EM UM SÓ LUGAR</span>
-
-            <h2>Olá, proprietário.</h2>
-
-            <p>
-              Aqui está o resumo dos atendimentos e da agenda da sua barbearia.
-            </p>
-          </div>
-
-          <a href="../index.html" target="_blank" class="primary-action">
-            <i class="fa-solid fa-arrow-up-right-from-square"></i>
-            Ver página de agendamento
-          </a>
-
-        </section>
-
-        <!-- INDICADORES -->
-        <section class="stats-grid">
-
-          <article class="stat-card">
-
-            <div class="stat-top">
-              <span>Agendamentos de hoje</span>
-
-              <div class="stat-icon lime">
-                <i class="fa-solid fa-calendar-day"></i>
-              </div>
-            </div>
-
-            <div class="stat-value" id="stat-today">--</div>
-
-            <small>Total de horários reservados para hoje</small>
-
-          </article>
-
-          <article class="stat-card">
-
-            <div class="stat-top">
-              <span>Pendentes</span>
-
-              <div class="stat-icon orange">
-                <i class="fa-regular fa-hourglass-half"></i>
-              </div>
-            </div>
-
-            <div class="stat-value" id="stat-pending">--</div>
-
-            <small>Aguardando confirmação</small>
-
-          </article>
-
-          <article class="stat-card">
-
-            <div class="stat-top">
-              <span>Confirmados</span>
-
-              <div class="stat-icon green">
-                <i class="fa-solid fa-circle-check"></i>
-              </div>
-            </div>
-
-            <div class="stat-value" id="stat-confirmed">--</div>
-
-            <small>Atendimentos confirmados</small>
-
-          </article>
-
-          <article class="stat-card">
-
-            <div class="stat-top">
-              <span>Total de clientes</span>
-
-              <div class="stat-icon blue">
-                <i class="fa-solid fa-users"></i>
-              </div>
-            </div>
-
-            <div class="stat-value" id="stat-clients">--</div>
-
-            <small>Clientes registrados nos agendamentos</small>
-
-          </article>
-
-        </section>
-
-        <!-- GERENCIAMENTO DE AGENDAMENTOS -->
-        <section class="appointments-section" id="appointments-section">
+        <section class="panel-view active appointments-section" id="appointments-section">
 
           <div class="section-heading">
 
             <div>
-              <span class="section-tag">GERENCIAMENTO</span>
-              <h2>Agendamentos</h2>
-              <p>Visualize e gerencie os horários reservados.</p>
+              <h2>Agendamentos feitos</h2>
             </div>
 
             <button class="secondary-action" id="refresh-appointments">
@@ -299,7 +149,7 @@
               <thead>
                 <tr>
                   <th>CLIENTE</th>
-                  <th>SERVIÇO</th>
+                  <th>SERVIÇO / PROFISSIONAL</th>
                   <th>DATA</th>
                   <th>HORÁRIO</th>
                   <th>STATUS</th>
@@ -328,118 +178,156 @@
 
         </section>
 
-        <!-- PRÓXIMOS HORÁRIOS E RESUMO -->
-        <section class="bottom-grid">
-
-          <div class="content-card" id="schedule-section">
-
-            <div class="card-heading">
-
-              <div>
-                <span class="section-tag">AGENDA</span>
-                <h2>Próximos horários</h2>
-              </div>
-
-              <i class="fa-regular fa-clock card-heading-icon"></i>
-
-            </div>
-
-            <div class="upcoming-list" id="upcoming-list">
-
-              <div class="empty-state">
-                <i class="fa-regular fa-calendar"></i>
-                <p>Carregando próximos horários...</p>
-              </div>
-
-            </div>
-
-          </div>
-
-          <div class="content-card daily-card">
-
-            <div class="card-heading">
-
-              <div>
-                <span class="section-tag">ACOMPANHAMENTO</span>
-                <h2>Resumo do dia</h2>
-              </div>
-
-              <i class="fa-solid fa-chart-simple card-heading-icon"></i>
-
-            </div>
-
-            <div class="daily-summary">
-
-              <div class="summary-item">
-                <span>Reservados</span>
-                <strong id="daily-total">--</strong>
-              </div>
-
-              <div class="summary-item">
-                <span>Pendentes</span>
-                <strong id="daily-pending">--</strong>
-              </div>
-
-              <div class="summary-item">
-                <span>Confirmados</span>
-                <strong id="daily-confirmed">--</strong>
-              </div>
-
-              <div class="summary-item">
-                <span>Cancelados</span>
-                <strong id="daily-cancelled">--</strong>
-              </div>
-
-            </div>
-
-          </div>
-
-        </section>
-
-        <!-- CONFIGURAÇÕES -->
-        <section class="content-card settings-placeholder" id="settings-section">
-
-          <div class="card-heading">
-
+        <section class="panel-view settings-page" id="settings-section">
+          <div class="settings-heading">
             <div>
-              <span class="section-tag">PERSONALIZAÇÃO</span>
               <h2>Configurações da agenda</h2>
-
-              <p>
-                As opções de funcionamento da barbearia serão configuradas nesta área.
-              </p>
+              <p>Gerencie quem atende, os serviços e a identidade da empresa.</p>
             </div>
-
-            <i class="fa-solid fa-gear card-heading-icon"></i>
-
           </div>
 
-          <div class="settings-preview">
+          <div
+            class="settings-feedback"
+            id="settings-feedback"
+            role="status"
+            aria-live="polite"
+            hidden
+          ></div>
 
-            <div>
-              <i class="fa-regular fa-calendar-days"></i>
-              <span>Dias de funcionamento</span>
-            </div>
+          <div class="settings-grid">
+            <section class="settings-card" aria-labelledby="professionals-heading">
+              <div class="settings-card-heading">
+                <div>
+                  <h3 id="professionals-heading">Funcionários</h3>
+                  <p>Adicione profissionais e controle quem aparece na agenda.</p>
+                </div>
+                <i class="fa-solid fa-user-tie" aria-hidden="true"></i>
+              </div>
 
-            <div>
-              <i class="fa-regular fa-clock"></i>
-              <span>Horários de atendimento</span>
-            </div>
+              <form class="settings-form" id="professional-form">
+                <label for="professional-name">Nome do funcionário</label>
+                <div class="settings-form-row">
+                  <input
+                    type="text"
+                    id="professional-name"
+                    maxlength="60"
+                    placeholder="Ex.: João Silva"
+                    required
+                  >
+                  <button type="submit" class="settings-submit" id="professional-submit">
+                    Adicionar funcionário
+                  </button>
+                  <button type="button" class="settings-cancel" id="professional-cancel" hidden>
+                    Cancelar
+                  </button>
+                </div>
+              </form>
 
-            <div>
-              <i class="fa-solid fa-ban"></i>
-              <span>Bloqueio de datas e horários</span>
-            </div>
+              <ul class="settings-list" id="professionals-list" aria-live="polite">
+                <li class="settings-list-empty">Carregando funcionários...</li>
+              </ul>
+            </section>
 
+            <section class="settings-card" aria-labelledby="services-heading">
+              <div class="settings-card-heading">
+                <div>
+                  <h3 id="services-heading">Serviços</h3>
+                  <p>Cadastre valores e durações em intervalos de 30 minutos.</p>
+                </div>
+                <i class="fa-solid fa-scissors" aria-hidden="true"></i>
+              </div>
+
+              <form class="settings-form" id="service-form">
+                <label for="service-name">Nome do serviço</label>
+                <input
+                  type="text"
+                  id="service-name"
+                  maxlength="70"
+                  placeholder="Ex.: Corte masculino"
+                  required
+                >
+
+                <label for="service-description">Descrição</label>
+                <input
+                  type="text"
+                  id="service-description"
+                  maxlength="120"
+                  placeholder="Uma breve descrição"
+                >
+
+                <div class="settings-form-row settings-service-fields">
+                  <div>
+                    <label for="service-price">Preço (R$)</label>
+                    <input
+                      type="number"
+                      id="service-price"
+                      min="0"
+                      step="0.01"
+                      inputmode="decimal"
+                      placeholder="35,00"
+                      required
+                    >
+                  </div>
+                  <div>
+                    <label for="service-duration">Duração (minutos)</label>
+                    <input
+                      type="number"
+                      id="service-duration"
+                      min="30"
+                      step="30"
+                      value="30"
+                      required
+                    >
+                  </div>
+                </div>
+
+                <div class="settings-form-actions">
+                  <button type="submit" class="settings-submit" id="service-submit">
+                    Adicionar serviço
+                  </button>
+                  <button type="button" class="settings-cancel" id="service-cancel" hidden>
+                    Cancelar
+                  </button>
+                </div>
+              </form>
+
+              <ul class="settings-list" id="services-list" aria-live="polite">
+                <li class="settings-list-empty">Carregando serviços...</li>
+              </ul>
+            </section>
+
+            <section class="settings-card settings-branding" aria-labelledby="branding-heading">
+              <div class="settings-card-heading">
+                <div>
+                  <h3 id="branding-heading">Logo da empresa</h3>
+                  <p>A logo aparece no cabeçalho, no destaque circular e no rodapé do site.</p>
+                </div>
+                <i class="fa-regular fa-image" aria-hidden="true"></i>
+              </div>
+
+              <div class="branding-controls">
+                <div
+                  class="branding-preview"
+                  id="business-logo-preview"
+                  data-fallback="B."
+                  aria-label="Prévia da logo da empresa"
+                >B.</div>
+                <div class="branding-upload">
+                  <label for="business-logo-file">Escolha uma imagem do dispositivo</label>
+                  <input
+                    type="file"
+                    id="business-logo-file"
+                    accept="image/png,image/jpeg,image/webp"
+                  >
+                  <small>PNG, JPG ou WebP · até 5 MB</small>
+                  <button type="button" class="settings-submit" id="upload-business-logo">
+                    Salvar logo
+                  </button>
+                </div>
+              </div>
+            </section>
           </div>
-
         </section>
-
-        <!-- RODAPÉ -->
-        <footer class="dashboard-footer">
-          <span>BarberAgenda</span>
-          <span>Organize sua agenda. Simplifique seus atendimentos.</span>
-        </footer>
 
       </div>
 
@@ -507,6 +395,14 @@
             Serviço
           </span>
           <strong id="detail-service">--</strong>
+        </div>
+
+        <div class="appointment-detail-item">
+          <span class="detail-label">
+            <i class="fa-solid fa-user-tie"></i>
+            Profissional
+          </span>
+          <strong id="detail-professional">--</strong>
         </div>
 
         <div class="appointment-detail-grid">

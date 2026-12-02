@@ -5,8 +5,22 @@ import {
   ref,
   onValue,
   update,
-  push
+  push,
+  set,
+  get,
+  storage,
+  storageRef,
+  uploadBytes,
+  getDownloadURL,
+  deleteObject
 } from "../../js/firebase.js";
+import {
+  DEFAULT_PROFESSIONALS,
+  DEFAULT_SERVICES,
+  SLOT_INTERVAL,
+  normalizeProfessionals,
+  normalizeServices
+} from "../../js/catalog.js";
 
 import {
   onAuthStateChanged,
@@ -29,6 +43,26 @@ const menuToggle = document.getElementById("menu-toggle");
 const sidebarClose = document.getElementById("sidebar-close");
 const sidebar = document.getElementById("sidebar");
 const sidebarOverlay = document.getElementById("sidebar-overlay");
+const pageTitle = document.getElementById("page-title");
+const panelViewLinks = document.querySelectorAll("[data-panel-view]");
+const panelViews = document.querySelectorAll(".panel-view");
+const settingsFeedback = document.getElementById("settings-feedback");
+const professionalForm = document.getElementById("professional-form");
+const professionalNameInput = document.getElementById("professional-name");
+const professionalSubmit = document.getElementById("professional-submit");
+const professionalCancel = document.getElementById("professional-cancel");
+const professionalsList = document.getElementById("professionals-list");
+const serviceForm = document.getElementById("service-form");
+const serviceNameInput = document.getElementById("service-name");
+const serviceDescriptionInput = document.getElementById("service-description");
+const servicePriceInput = document.getElementById("service-price");
+const serviceDurationInput = document.getElementById("service-duration");
+const serviceSubmit = document.getElementById("service-submit");
+const serviceCancel = document.getElementById("service-cancel");
+const servicesList = document.getElementById("services-list");
+const logoFileInput = document.getElementById("business-logo-file");
+const logoPreview = document.getElementById("business-logo-preview");
+const uploadLogoButton = document.getElementById("upload-business-logo");
 
 // Elementos do modal
 const appointmentModal = document.getElementById("appointment-modal");
@@ -43,6 +77,14 @@ let currentFilter = "todos";
 
 let unsubscribeAppointments = null;
 let unsubscribeHistory = null;
+let unsubscribeCatalog = null;
+let unsubscribeBranding = null;
+
+let professionals = DEFAULT_PROFESSIONALS.map(item => ({ ...item }));
+let services = DEFAULT_SERVICES.map(item => ({ ...item }));
+let branding = { logoUrl: "", storagePath: "" };
+let editingProfessionalId = null;
+let editingServiceId = null;
 
 const migrationInProgress = new Set();
 const migrationAttempted = new Set();
@@ -112,6 +154,207 @@ function setText(id, value) {
   }
 }
 
+function showSettingsFeedback(message, type = "success") {
+  if (!settingsFeedback) return;
+
+  settingsFeedback.textContent = message;
+  settingsFeedback.className = `settings-feedback ${type}`;
+  settingsFeedback.hidden = false;
+}
+
+function showSettingsError(action, error) {
+  console.error(`Erro ao ${action}:`, error);
+  showSettingsFeedback(
+    `Não foi possível ${action}. Verifique sua conexão e as permissões do Firebase.`,
+    "error"
+  );
+}
+
+function renderProfessionalsSettings() {
+  if (!professionalsList) return;
+
+  if (professionals.length === 0) {
+    professionalsList.innerHTML =
+      '<li class="settings-list-empty">Nenhum funcionário cadastrado.</li>';
+    return;
+  }
+
+  professionalsList.innerHTML = professionals.map(professional => `
+    <li class="settings-list-item ${professional.active ? "" : "inactive"}">
+      <div>
+        <strong>${escapeHTML(professional.name)}</strong>
+        <small>${professional.active ? "Ativo na agenda" : "Inativo"}</small>
+      </div>
+      <div class="settings-list-actions">
+        <button
+          type="button"
+          class="settings-item-action"
+          data-settings-action="edit-professional"
+          data-id="${escapeHTML(professional.id)}"
+        >Editar</button>
+        <button
+          type="button"
+          class="settings-item-action"
+          data-settings-action="toggle-professional"
+          data-id="${escapeHTML(professional.id)}"
+        >${professional.active ? "Desativar" : "Ativar"}</button>
+      </div>
+    </li>
+  `).join("");
+}
+
+function renderServicesSettings() {
+  if (!servicesList) return;
+
+  if (services.length === 0) {
+    servicesList.innerHTML =
+      '<li class="settings-list-empty">Nenhum serviço cadastrado.</li>';
+    return;
+  }
+
+  servicesList.innerHTML = services.map(service => `
+    <li class="settings-list-item ${service.active ? "" : "inactive"}">
+      <div>
+        <strong>${escapeHTML(service.name)}</strong>
+        <small>
+          ${service.active ? "Ativo" : "Inativo"} ·
+          ${service.duration} min ·
+          ${Number(service.price).toLocaleString("pt-BR", {
+            style: "currency",
+            currency: "BRL"
+          })}
+        </small>
+      </div>
+      <div class="settings-list-actions">
+        <button
+          type="button"
+          class="settings-item-action"
+          data-settings-action="edit-service"
+          data-id="${escapeHTML(service.id)}"
+        >Editar</button>
+        <button
+          type="button"
+          class="settings-item-action"
+          data-settings-action="toggle-service"
+          data-id="${escapeHTML(service.id)}"
+        >${service.active ? "Desativar" : "Ativar"}</button>
+      </div>
+    </li>
+  `).join("");
+}
+
+function renderBrandingPreview(logoUrl) {
+  if (!logoPreview) return;
+
+  logoPreview.replaceChildren();
+
+  if (!logoUrl) {
+    logoPreview.textContent = logoPreview.dataset.fallback || "B.";
+    return;
+  }
+
+  const image = document.createElement("img");
+  image.src = logoUrl;
+  image.alt = "";
+  image.addEventListener("error", () => {
+    console.error("Não foi possível carregar a prévia da logo.");
+    logoPreview.textContent = logoPreview.dataset.fallback || "B.";
+  }, { once: true });
+
+  logoPreview.appendChild(image);
+}
+
+function getCatalogPath(kind) {
+  return `siteSettings/catalog/${kind}`;
+}
+
+function getDefaultCatalog(kind) {
+  return kind === "professionals"
+    ? DEFAULT_PROFESSIONALS
+    : DEFAULT_SERVICES;
+}
+
+function toCatalogObject(items) {
+  return Object.fromEntries(items.map(({ id, ...item }) => [id, item]));
+}
+
+async function ensureCatalogCollection(kind) {
+  const collectionReference = ref(database, getCatalogPath(kind));
+  const snapshot = await get(collectionReference);
+
+  if (snapshot.exists()) {
+    if (kind === "professionals") {
+      normalizeProfessionals(snapshot.val());
+    } else {
+      normalizeServices(snapshot.val());
+    }
+
+    return;
+  }
+
+  await set(collectionReference, toCatalogObject(getDefaultCatalog(kind)));
+}
+
+function loadSettings() {
+  unsubscribeCatalog = onValue(
+    ref(database, "siteSettings/catalog"),
+    snapshot => {
+      try {
+        const catalog = snapshot.val() || {};
+
+        if (typeof catalog !== "object" || Array.isArray(catalog)) {
+          throw new TypeError("O catálogo está em um formato inválido.");
+        }
+
+        professionals = normalizeProfessionals(catalog.professionals);
+        services = normalizeServices(catalog.services);
+        renderProfessionalsSettings();
+        renderServicesSettings();
+      } catch (error) {
+        showSettingsError("carregar funcionários e serviços", error);
+      }
+    },
+    error => showSettingsError("carregar funcionários e serviços", error)
+  );
+
+  unsubscribeBranding = onValue(
+    ref(database, "siteSettings/branding"),
+    snapshot => {
+      try {
+        const nextBranding = snapshot.val() || {};
+
+        if (
+          typeof nextBranding !== "object" ||
+          Array.isArray(nextBranding)
+        ) {
+          throw new TypeError("Os dados da logo estão em um formato inválido.");
+        }
+
+        const logoUrl = nextBranding.logoUrl || "";
+        const storagePath = nextBranding.storagePath || "";
+
+        if (logoUrl) {
+          const parsedUrl = new URL(logoUrl);
+
+          if (parsedUrl.protocol !== "https:") {
+            throw new TypeError("A URL da logo precisa usar HTTPS.");
+          }
+        }
+
+        if (typeof storagePath !== "string") {
+          throw new TypeError("O caminho da logo está inválido.");
+        }
+
+        branding = { logoUrl, storagePath };
+        renderBrandingPreview(logoUrl);
+      } catch (error) {
+        showSettingsError("carregar a logo da empresa", error);
+      }
+    },
+    error => showSettingsError("carregar a logo da empresa", error)
+  );
+}
+
 // Mensagem na tabela
 function showTableMessage(message) {
   if (!appointmentsList) return;
@@ -147,6 +390,7 @@ function normalizeAppointments(data) {
         ...appointment,
         date: appointment.date || date,
         timeKey: appointment.timeKey || timeKey,
+        storageKey: appointment.storageKey || timeKey,
         isHistory: false
       });
     });
@@ -182,6 +426,7 @@ function normalizeHistory(data) {
           ...appointment,
           date: appointment.date || date,
           timeKey: appointment.timeKey || timeKey,
+          storageKey: appointment.storageKey || timeKey,
           historyId,
           isHistory: true
         });
@@ -223,6 +468,7 @@ function openAppointmentDetails(appointment) {
   setText("detail-name", appointment.name || "--");
   setText("detail-phone", appointment.phone || "--");
   setText("detail-service", appointment.service || "--");
+  setText("detail-professional", appointment.professional || "--");
   setText("detail-date", formatDate(appointment.date));
   setText("detail-time", appointment.time || "--");
 
@@ -272,12 +518,12 @@ if (appointmentsList) {
       appointment = currentHistory.find(item =>
         item.historyId === historyId &&
         item.date === date &&
-        item.timeKey === timeKey
+        item.storageKey === timeKey
       );
     } else {
       appointment = currentActiveAppointments.find(item =>
         item.date === date &&
-        item.timeKey === timeKey
+        item.storageKey === timeKey
       );
     }
 
@@ -383,8 +629,10 @@ function renderAppointments() {
   appointmentsList.innerHTML = filtered.map(appointment => {
     const name = escapeHTML(appointment.name);
     const service = escapeHTML(appointment.service);
+    const professional = escapeHTML(appointment.professional || "Não informado");
     const date = formatDate(appointment.date);
     const time = escapeHTML(appointment.time);
+    const storageKey = escapeHTML(appointment.storageKey);
 
     const status = appointment.status || "pendente";
 
@@ -395,7 +643,7 @@ function renderAppointments() {
         class="table-action"
         data-action="detalhes"
         data-date="${escapeHTML(appointment.date)}"
-        data-time="${escapeHTML(appointment.timeKey)}"
+        data-time="${storageKey}"
         ${appointment.isHistory
           ? `data-history-id="${escapeHTML(appointment.historyId)}"`
           : ""}
@@ -418,7 +666,7 @@ function renderAppointments() {
           class="table-action confirm-action"
           data-action="confirmar"
           data-date="${escapeHTML(appointment.date)}"
-          data-time="${escapeHTML(appointment.timeKey)}"
+          data-time="${storageKey}"
           title="Confirmar agendamento"
         >
           <i class="fa-solid fa-check"></i>
@@ -429,7 +677,7 @@ function renderAppointments() {
           class="table-action cancel-action"
           data-action="cancelar"
           data-date="${escapeHTML(appointment.date)}"
-          data-time="${escapeHTML(appointment.timeKey)}"
+          data-time="${storageKey}"
           title="Cancelar agendamento"
         >
           <i class="fa-solid fa-xmark"></i>
@@ -442,7 +690,7 @@ function renderAppointments() {
           class="table-action cancel-action"
           data-action="cancelar"
           data-date="${escapeHTML(appointment.date)}"
-          data-time="${escapeHTML(appointment.timeKey)}"
+          data-time="${storageKey}"
           title="Cancelar agendamento"
         >
           <i class="fa-solid fa-xmark"></i>
@@ -454,24 +702,29 @@ function renderAppointments() {
 
     return `
       <tr>
-        <td>
+        <td data-label="Cliente">
           <div class="client-cell">
             <strong>${name}</strong>
             <small>${escapeHTML(appointment.phone)}</small>
           </div>
         </td>
 
-        <td>${service}</td>
-        <td>${date}</td>
-        <td>${time}</td>
+        <td data-label="Serviço / profissional">
+          <div class="client-cell">
+            <strong>${service}</strong>
+            <small>${professional}</small>
+          </div>
+        </td>
+        <td data-label="Data">${date}</td>
+        <td data-label="Horário">${time}</td>
 
-        <td>
+        <td data-label="Status">
           <span class="status-badge ${escapeHTML(status)}">
             ${getStatusLabel(status)}
           </span>
         </td>
 
-        <td>
+        <td data-label="Ações">
           <div class="table-actions">
             ${actions}
           </div>
@@ -549,7 +802,7 @@ function renderUpcomingAppointments() {
 
         <div class="upcoming-info">
           <strong>${escapeHTML(appointment.name)}</strong>
-          <small>${escapeHTML(appointment.service)}</small>
+          <small>${escapeHTML(appointment.service)} · ${escapeHTML(appointment.professional || "Profissional não informado")}</small>
         </div>
 
         <span class="status-badge ${escapeHTML(appointment.status)}">
@@ -576,7 +829,7 @@ async function migrateOldCancelledAppointments(appointments) {
     if (appointment.status !== "cancelado") continue;
 
     const date = appointment.date;
-    const timeKey = appointment.timeKey;
+    const timeKey = appointment.storageKey;
 
     if (!date || !timeKey) continue;
 
@@ -611,7 +864,20 @@ async function migrateOldCancelledAppointments(appointments) {
       };
 
       updates[`appointments/${date}/${timeKey}`] = null;
-      updates[`slots/${date}/${timeKey}`] = null;
+      const slotKeys = Array.isArray(appointment.slotKeys) &&
+        appointment.slotKeys.length > 0
+        ? appointment.slotKeys
+        : [appointment.timeKey];
+
+      slotKeys.forEach(slotKey => {
+        if (!slotKey) return;
+
+        if (appointment.professionalId) {
+          updates[`slots/${date}/${appointment.professionalId}/${slotKey}`] = null;
+        } else {
+          updates[`slots/${date}/${slotKey}`] = null;
+        }
+      });
 
       await update(ref(database), updates);
 
@@ -687,12 +953,12 @@ function loadAppointments() {
 // CONFIRMAR OU CANCELAR AGENDAMENTO
 // =========================================
 
-async function changeAppointmentStatus(date, timeKey, newStatus) {
-  if (!date || !timeKey) return;
+async function changeAppointmentStatus(date, storageKey, newStatus) {
+  if (!date || !storageKey) return;
 
   const appointment = currentActiveAppointments.find(item =>
     item.date === date &&
-    item.timeKey === timeKey
+    item.storageKey === storageKey
   );
 
   if (!appointment) {
@@ -714,7 +980,7 @@ async function changeAppointmentStatus(date, timeKey, newStatus) {
     if (newStatus === "confirmado") {
       const appointmentRef = ref(
         database,
-        `appointments/${date}/${timeKey}`
+        `appointments/${date}/${storageKey}`
       );
 
       await update(appointmentRef, {
@@ -727,7 +993,7 @@ async function changeAppointmentStatus(date, timeKey, newStatus) {
 
     const historyRef = ref(
       database,
-      `appointmentHistory/${date}/${timeKey}`
+      `appointmentHistory/${date}/${storageKey}`
     );
 
     const historyId = push(historyRef).key;
@@ -735,15 +1001,28 @@ async function changeAppointmentStatus(date, timeKey, newStatus) {
     const updates = {};
 
     updates[
-      `appointmentHistory/${date}/${timeKey}/${historyId}`
+      `appointmentHistory/${date}/${storageKey}/${historyId}`
     ] = {
       ...appointment,
       status: "cancelado",
       cancelledAt: Date.now()
     };
 
-    updates[`appointments/${date}/${timeKey}`] = null;
-    updates[`slots/${date}/${timeKey}`] = null;
+    updates[`appointments/${date}/${storageKey}`] = null;
+    const slotKeys = Array.isArray(appointment.slotKeys) &&
+      appointment.slotKeys.length > 0
+      ? appointment.slotKeys
+      : [appointment.timeKey];
+
+    slotKeys.forEach(slotKey => {
+      if (!slotKey) return;
+
+      if (appointment.professionalId) {
+        updates[`slots/${date}/${appointment.professionalId}/${slotKey}`] = null;
+      } else {
+        updates[`slots/${date}/${slotKey}`] = null;
+      }
+    });
 
     await update(ref(database), updates);
 
@@ -827,6 +1106,292 @@ if (refreshButton) {
   });
 }
 
+function resetProfessionalForm() {
+  professionalForm?.reset();
+  editingProfessionalId = null;
+  professionalSubmit.textContent = "Adicionar funcionário";
+  professionalCancel.hidden = true;
+}
+
+function resetServiceForm() {
+  serviceForm?.reset();
+  editingServiceId = null;
+  serviceDurationInput.value = String(SLOT_INTERVAL);
+  serviceSubmit.textContent = "Adicionar serviço";
+  serviceCancel.hidden = true;
+}
+
+function editProfessional(professional) {
+  editingProfessionalId = professional.id;
+  professionalNameInput.value = professional.name;
+  professionalSubmit.textContent = "Salvar alterações";
+  professionalCancel.hidden = false;
+  professionalNameInput.focus();
+}
+
+function editService(service) {
+  editingServiceId = service.id;
+  serviceNameInput.value = service.name;
+  serviceDescriptionInput.value = service.description;
+  servicePriceInput.value = String(service.price);
+  serviceDurationInput.value = String(service.duration);
+  serviceSubmit.textContent = "Salvar alterações";
+  serviceCancel.hidden = false;
+  serviceNameInput.focus();
+}
+
+if (professionalForm) {
+  professionalForm.addEventListener("submit", async event => {
+    event.preventDefault();
+
+    const name = professionalNameInput.value.trim();
+
+    if (name.length < 2) {
+      showSettingsFeedback("Informe um nome com pelo menos duas letras.", "error");
+      professionalNameInput.focus();
+      return;
+    }
+
+    professionalSubmit.disabled = true;
+
+    try {
+      await ensureCatalogCollection("professionals");
+
+      const currentItem = editingProfessionalId
+        ? professionals.find(item => item.id === editingProfessionalId)
+        : null;
+      const id = editingProfessionalId ||
+        push(ref(database, getCatalogPath("professionals"))).key;
+
+      if (!id) {
+        throw new Error("Não foi possível gerar um identificador para o funcionário.");
+      }
+
+      await set(
+        ref(database, `${getCatalogPath("professionals")}/${id}`),
+        {
+          name,
+          active: currentItem?.active !== false
+        }
+      );
+
+      resetProfessionalForm();
+      showSettingsFeedback(
+        currentItem ? "Funcionário atualizado." : "Funcionário adicionado."
+      );
+    } catch (error) {
+      showSettingsError("salvar o funcionário", error);
+    } finally {
+      professionalSubmit.disabled = false;
+    }
+  });
+}
+
+if (serviceForm) {
+  serviceForm.addEventListener("submit", async event => {
+    event.preventDefault();
+
+    const name = serviceNameInput.value.trim();
+    const description = serviceDescriptionInput.value.trim();
+    const price = servicePriceInput.valueAsNumber;
+    const duration = serviceDurationInput.valueAsNumber;
+
+    if (!serviceForm.reportValidity()) return;
+
+    if (
+      !name ||
+      !Number.isFinite(price) ||
+      price < 0 ||
+      !Number.isInteger(duration) ||
+      duration < SLOT_INTERVAL ||
+      duration % SLOT_INTERVAL !== 0
+    ) {
+      showSettingsFeedback(
+        `Confira os dados. A duração deve ser múltipla de ${SLOT_INTERVAL} minutos.`,
+        "error"
+      );
+      return;
+    }
+
+    serviceSubmit.disabled = true;
+
+    try {
+      await ensureCatalogCollection("services");
+
+      const currentItem = editingServiceId
+        ? services.find(item => item.id === editingServiceId)
+        : null;
+      const id = editingServiceId ||
+        push(ref(database, getCatalogPath("services"))).key;
+
+      if (!id) {
+        throw new Error("Não foi possível gerar um identificador para o serviço.");
+      }
+
+      await set(
+        ref(database, `${getCatalogPath("services")}/${id}`),
+        {
+          name,
+          description,
+          price,
+          duration,
+          active: currentItem?.active !== false
+        }
+      );
+
+      resetServiceForm();
+      showSettingsFeedback(
+        currentItem ? "Serviço atualizado." : "Serviço adicionado."
+      );
+    } catch (error) {
+      showSettingsError("salvar o serviço", error);
+    } finally {
+      serviceSubmit.disabled = false;
+    }
+  });
+}
+
+async function handleCatalogAction(event, singularKind, catalogKind, items) {
+  const button = event.target.closest("[data-settings-action]");
+
+  if (!button) return;
+
+  const item = items.find(candidate => candidate.id === button.dataset.id);
+
+  if (!item) {
+    showSettingsFeedback("O item selecionado não foi encontrado.", "error");
+    return;
+  }
+
+  const action = button.dataset.settingsAction;
+
+  if (action === `edit-${singularKind}`) {
+    if (singularKind === "professional") {
+      editProfessional(item);
+    } else {
+      editService(item);
+    }
+
+    return;
+  }
+
+  if (action !== `toggle-${singularKind}`) return;
+
+  button.disabled = true;
+
+  try {
+    await ensureCatalogCollection(catalogKind);
+    await update(
+      ref(database, `${getCatalogPath(catalogKind)}/${item.id}`),
+      { active: !item.active }
+    );
+
+    showSettingsFeedback(
+      `${singularKind === "professional" ? "Funcionário" : "Serviço"} ${
+        item.active ? "desativado" : "ativado"
+      }.`
+    );
+  } catch (error) {
+    showSettingsError("atualizar o status", error);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+professionalsList?.addEventListener("click", event => {
+  handleCatalogAction(event, "professional", "professionals", professionals);
+});
+
+servicesList?.addEventListener("click", event => {
+  handleCatalogAction(event, "service", "services", services);
+});
+
+professionalCancel?.addEventListener("click", resetProfessionalForm);
+serviceCancel?.addEventListener("click", resetServiceForm);
+
+uploadLogoButton?.addEventListener("click", async () => {
+  const file = logoFileInput.files?.[0];
+  const allowedTypes = {
+    "image/png": "png",
+    "image/jpeg": "jpg",
+    "image/webp": "webp"
+  };
+
+  if (!file) {
+    showSettingsFeedback("Escolha uma imagem antes de salvar a logo.", "error");
+    return;
+  }
+
+  if (!allowedTypes[file.type]) {
+    showSettingsFeedback("Use uma imagem PNG, JPG ou WebP.", "error");
+    return;
+  }
+
+  if (file.size > 5 * 1024 * 1024) {
+    showSettingsFeedback("A imagem precisa ter no máximo 5 MB.", "error");
+    return;
+  }
+
+  uploadLogoButton.disabled = true;
+  uploadLogoButton.textContent = "Enviando...";
+
+  const storagePath =
+    `business-logos/${OWNER_UID}/${Date.now()}-${Math.random().toString(36).slice(2)}.${allowedTypes[file.type]}`;
+  const uploadedLogoReference = storageRef(storage, storagePath);
+
+  try {
+    const uploadResult = await uploadBytes(uploadedLogoReference, file, {
+      contentType: file.type
+    });
+    const logoUrl = await getDownloadURL(uploadResult.ref);
+
+    try {
+      await set(ref(database, "siteSettings/branding"), {
+        logoUrl,
+        storagePath,
+        updatedAt: Date.now()
+      });
+    } catch (error) {
+      try {
+        await deleteObject(uploadedLogoReference);
+      } catch (cleanupError) {
+        console.error("Não foi possível remover o upload incompleto:", cleanupError);
+      }
+
+      throw error;
+    }
+
+    const previousStoragePath = branding.storagePath;
+    branding = { logoUrl, storagePath };
+    renderBrandingPreview(logoUrl);
+    logoFileInput.value = "";
+
+    if (
+      previousStoragePath &&
+      previousStoragePath !== storagePath &&
+      previousStoragePath.startsWith(`business-logos/${OWNER_UID}/`)
+    ) {
+      try {
+        await deleteObject(storageRef(storage, previousStoragePath));
+      } catch (error) {
+        console.error("A logo foi atualizada, mas o arquivo antigo não pôde ser removido:", error);
+        showSettingsFeedback(
+          "Logo atualizada. Não foi possível remover o arquivo antigo do Firebase Storage.",
+          "warning"
+        );
+        return;
+      }
+    }
+
+    showSettingsFeedback("Logo da empresa atualizada.");
+  } catch (error) {
+    showSettingsError("enviar a logo", error);
+  } finally {
+    uploadLogoButton.disabled = false;
+    uploadLogoButton.textContent = "Salvar logo";
+  }
+});
+
 // =========================================
 // MENU MOBILE
 // =========================================
@@ -845,7 +1410,35 @@ menuToggle?.addEventListener("click", openSidebar);
 sidebarClose?.addEventListener("click", closeSidebar);
 sidebarOverlay?.addEventListener("click", closeSidebar);
 
-document.querySelectorAll(".sidebar .nav-link").forEach(link => {
+panelViewLinks.forEach(link => {
+  link.addEventListener("click", event => {
+    event.preventDefault();
+
+    const selectedView = link.dataset.panelView;
+    panelViews.forEach(view => {
+      view.classList.toggle("active", view.id === `${selectedView}-section`);
+    });
+
+    panelViewLinks.forEach(viewLink => {
+      const isActive = viewLink === link;
+      viewLink.classList.toggle("active", isActive);
+
+      if (isActive) {
+        viewLink.setAttribute("aria-current", "page");
+      } else {
+        viewLink.removeAttribute("aria-current");
+      }
+    });
+
+    if (pageTitle) {
+      pageTitle.textContent = link.dataset.title;
+    }
+
+    closeSidebar();
+  });
+});
+
+document.querySelectorAll(".sidebar .nav-link:not([data-panel-view])").forEach(link => {
   link.addEventListener("click", closeSidebar);
 });
 
@@ -868,6 +1461,14 @@ if (logoutButton) {
 
       if (unsubscribeHistory) {
         unsubscribeHistory();
+      }
+
+      if (unsubscribeCatalog) {
+        unsubscribeCatalog();
+      }
+
+      if (unsubscribeBranding) {
+        unsubscribeBranding();
       }
 
       await signOut(auth);
@@ -898,4 +1499,5 @@ onAuthStateChanged(auth, async user => {
   }
 
   loadAppointments();
+  loadSettings();
 });

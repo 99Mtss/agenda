@@ -9,41 +9,24 @@ import {
     ref,
     get,
     set,
+    onValue,
     runTransaction
 } from "./firebase.js";
 
+import {
+    DEFAULT_SERVICES,
+    DEFAULT_PROFESSIONALS,
+    SLOT_INTERVAL,
+    normalizeProfessionals,
+    normalizeServices
+} from "./catalog.js";
 
 /* =========================================
    CONFIGURAÇÕES INICIAIS
-
-   ATENÇÃO:
-   Serviços, preços e horários abaixo são
-   exemplos. Altere conforme sua barbearia.
 ========================================= */
 
-const SERVICES = [
-    {
-        id: "corte",
-        name: "Corte masculino",
-        description: "Corte tradicional ou moderno",
-        price: 35,
-        duration: 30
-    },
-    {
-        id: "barba",
-        name: "Barba",
-        description: "Modelagem e acabamento",
-        price: 25,
-        duration: 30
-    },
-    {
-        id: "corte-barba",
-        name: "Corte + Barba",
-        description: "Experiência completa",
-        price: 55,
-        duration: 30
-    }
-];
+let SERVICES = DEFAULT_SERVICES.map(service => ({ ...service }));
+let PROFESSIONALS = DEFAULT_PROFESSIONALS.map(professional => ({ ...professional }));
 
 // Horários de funcionamento.
 // 0 = Domingo | 1 = Segunda | 6 = Sábado
@@ -82,9 +65,6 @@ const BUSINESS_HOURS = {
     }
 };
 
-// Intervalo entre horários disponíveis.
-const SLOT_INTERVAL = 30;
-
 // Quantidade de meses que o cliente pode avançar.
 const MAX_MONTHS_AHEAD = 3;
 
@@ -95,6 +75,17 @@ const MAX_MONTHS_AHEAD = 3;
 
 const servicesList = document.getElementById("services-list");
 const bookingServices = document.getElementById("booking-services");
+const professionalOptions = document.getElementById("professional-options");
+const selectedProfessionalName = document.getElementById("selected-professional-name");
+const selectedProfessionalAvatar = document.getElementById("selected-professional-avatar");
+const mobileBookingTop = document.getElementById("mobile-booking-top");
+const mobileBackButton = document.getElementById("mobile-back");
+const mobilePageCount = document.getElementById("mobile-page-count");
+const mobilePageTitle = document.getElementById("mobile-page-title");
+const mobileProgressFill = document.getElementById("mobile-progress-fill");
+const mobileProfessionalPanel = document.getElementById("mobile-professional-panel");
+const mobileServicePanel = document.getElementById("mobile-service-panel");
+const mobileDatePicker = document.getElementById("mobile-date-picker");
 
 const bookingForm = document.getElementById("booking-form");
 const bookingSuccess = document.getElementById("booking-success");
@@ -134,11 +125,16 @@ let currentMonth = new Date(
 );
 
 let selectedService = null;
+let selectedProfessional = null;
 let selectedDate = null;
 let selectedTime = null;
 
 let currentStep = 1;
 let isSubmitting = false;
+let mobilePage = 0;
+let mobileFlowActive = false;
+const mobileMediaQuery = window.matchMedia("(max-width: 680px)");
+let isMobileViewport = mobileMediaQuery.matches;
 
 
 /* =========================================
@@ -194,6 +190,57 @@ function escapeHTML(value) {
     });
 }
 
+function getInitials(name) {
+    return String(name)
+        .trim()
+        .split(/\s+/)
+        .slice(0, 2)
+        .map(part => part.charAt(0).toLocaleUpperCase("pt-BR"))
+        .join("");
+}
+
+function applyBusinessLogo(logoUrl) {
+    if (logoUrl) {
+        let parsedLogoUrl;
+
+        try {
+            parsedLogoUrl = new URL(logoUrl);
+        } catch {
+            throw new TypeError("A URL da logo da empresa é inválida.");
+        }
+
+        if (parsedLogoUrl.protocol !== "https:") {
+            throw new TypeError("A logo da empresa precisa usar uma conexão HTTPS.");
+        }
+
+        logoUrl = parsedLogoUrl.href;
+    }
+
+    document.querySelectorAll("[data-business-logo]").forEach(element => {
+        const fallback = element.dataset.fallback || "B.";
+        element.replaceChildren();
+
+        if (!logoUrl) {
+            element.textContent = fallback;
+            element.classList.remove("has-business-logo");
+            return;
+        }
+
+        const image = document.createElement("img");
+        image.src = logoUrl;
+        image.alt = "";
+        image.setAttribute("aria-hidden", "true");
+        image.addEventListener("error", () => {
+            console.error("Não foi possível carregar a logo da empresa.");
+            element.textContent = fallback;
+            element.classList.remove("has-business-logo");
+        }, { once: true });
+
+        element.appendChild(image);
+        element.classList.add("has-business-logo");
+    });
+}
+
 
 function showFeedback(message, type = "error") {
     let feedback = document.getElementById("booking-feedback");
@@ -203,6 +250,7 @@ function showFeedback(message, type = "error") {
 
         feedback.id = "booking-feedback";
         feedback.className = "booking-feedback";
+        feedback.setAttribute("role", "alert");
 
         bookingForm.prepend(feedback);
     }
@@ -245,8 +293,11 @@ function getTodayWithoutTime() {
 ========================================= */
 
 function renderServices() {
+    const activeServices = SERVICES.filter(service => service.active);
+
     if (servicesList) {
-        servicesList.innerHTML = SERVICES.map(service => `
+        servicesList.innerHTML = activeServices.length
+            ? activeServices.map(service => `
             <article class="service-card">
 
                 <div class="service-card-content">
@@ -265,16 +316,18 @@ function renderServices() {
                 </div>
 
             </article>
-        `).join("");
+        `).join("")
+            : '<p class="empty-message">Nenhum serviço disponível no momento.</p>';
     }
 
     if (bookingServices) {
-        bookingServices.innerHTML = SERVICES.map(service => `
+        bookingServices.innerHTML = activeServices.length
+            ? activeServices.map(service => `
             <button
                 type="button"
-                class="service-option"
+                class="service-option${selectedService?.id === service.id ? " selected" : ""}"
                 data-service="${service.id}"
-                aria-pressed="false"
+                aria-pressed="${selectedService?.id === service.id}"
             >
 
                 <span class="service-option-info">
@@ -288,7 +341,9 @@ function renderServices() {
                 </span>
 
             </button>
-        `).join("");
+
+        `).join("")
+            : '<p class="empty-message">Nenhum serviço disponível no momento.</p>';
 
         document.querySelectorAll(".service-option").forEach(button => {
             button.addEventListener("click", () => {
@@ -298,13 +353,171 @@ function renderServices() {
     }
 }
 
+function renderProfessionals() {
+    if (!professionalOptions) return;
+
+    const activeProfessionals = PROFESSIONALS.filter(
+        professional => professional.active
+    );
+
+    professionalOptions.innerHTML = activeProfessionals.length
+        ? activeProfessionals.map(professional => `
+        <button
+            type="button"
+            class="professional-option${selectedProfessional?.id === professional.id ? " selected" : ""}"
+            data-professional="${professional.id}"
+            aria-pressed="${selectedProfessional?.id === professional.id}"
+        >
+            <span class="professional-avatar" aria-hidden="true">${escapeHTML(getInitials(professional.name))}</span>
+            <span class="professional-option-info">
+                <strong>${escapeHTML(professional.name)}</strong>
+                <small>Barbeiro</small>
+            </span>
+            <span class="professional-check" aria-hidden="true">✓</span>
+        </button>
+    `).join("")
+        : '<p class="empty-message">Nenhum profissional disponível no momento.</p>';
+
+    professionalOptions.querySelectorAll(".professional-option").forEach(button => {
+        button.addEventListener("click", () => {
+            selectProfessional(button.dataset.professional);
+        });
+    });
+}
+
+function loadSiteSettings() {
+    onValue(
+        ref(database, "siteSettings"),
+        snapshot => {
+            try {
+                const settings = snapshot.val() || {};
+
+                if (
+                    typeof settings !== "object" ||
+                    Array.isArray(settings)
+                ) {
+                    throw new TypeError("As configurações da empresa estão inválidas.");
+                }
+
+                const catalog = settings.catalog || {};
+                const nextProfessionals = normalizeProfessionals(
+                    catalog.professionals
+                );
+                const nextServices = normalizeServices(catalog.services);
+                const previousService = selectedService;
+                const previousProfessionalId = selectedProfessional?.id;
+
+                PROFESSIONALS = nextProfessionals;
+                SERVICES = nextServices;
+                selectedProfessional = PROFESSIONALS.find(
+                    professional =>
+                        professional.id === previousProfessionalId &&
+                        professional.active
+                ) || null;
+                selectedService = SERVICES.find(
+                    service =>
+                        service.id === previousService?.id &&
+                        service.active
+                ) || null;
+
+                const selectionChanged =
+                    (previousProfessionalId && !selectedProfessional) ||
+                    (previousService && (
+                        !selectedService ||
+                        previousService.duration !== selectedService.duration
+                    ));
+
+                if (selectionChanged) {
+                    selectedDate = null;
+                    selectedTime = null;
+                    mobileDatePicker.value = "";
+                    selectedDateLabel.textContent = "Selecione uma data";
+                    timeOptions.innerHTML = `
+                        <p class="empty-message">
+                            Primeiro escolha uma data.
+                        </p>
+                    `;
+                    renderCalendar();
+                }
+
+                renderServices();
+                renderProfessionals();
+
+                if (selectedProfessional) {
+                    selectedProfessionalName.textContent =
+                        selectedProfessional.name;
+                    selectedProfessionalAvatar.textContent =
+                        getInitials(selectedProfessional.name);
+                } else {
+                    selectedProfessionalName.textContent =
+                        "Selecione um profissional";
+                    selectedProfessionalAvatar.textContent = "B.";
+                }
+
+                updateStepButtons();
+                applyBusinessLogo(settings.branding?.logoUrl || "");
+            } catch (error) {
+                console.error("Erro ao aplicar as configurações da empresa:", error);
+            }
+        },
+        error => {
+            console.error("Não foi possível carregar as configurações da empresa:", error);
+        }
+    );
+}
+
+
+function selectProfessional(professionalId) {
+    selectedProfessional = PROFESSIONALS.find(
+        professional => professional.id === professionalId && professional.active
+    );
+
+    if (!selectedProfessional) return;
+
+    professionalOptions.querySelectorAll(".professional-option").forEach(button => {
+        const active = button.dataset.professional === professionalId;
+
+        button.classList.toggle("selected", active);
+        button.setAttribute("aria-pressed", String(active));
+    });
+
+    selectedProfessionalName.textContent = selectedProfessional.name;
+    selectedProfessionalAvatar.textContent = getInitials(selectedProfessional.name);
+    selectedDate = null;
+    selectedTime = null;
+    mobileDatePicker.value = "";
+    selectedDateLabel.textContent = "Selecione uma data";
+    timeOptions.innerHTML = `
+        <p class="empty-message">
+            Primeiro escolha uma data.
+        </p>
+    `;
+
+    updateStepButtons();
+    hideFeedback();
+}
+
 
 function selectService(serviceId) {
+    const selectionChanged = selectedService?.id !== serviceId;
     selectedService = SERVICES.find(
-        service => service.id === serviceId
+        service => service.id === serviceId && service.active
     );
 
     if (!selectedService) return;
+
+    if (selectionChanged) {
+        selectedDate = null;
+        selectedTime = null;
+        mobileDatePicker.value = "";
+        selectedDateLabel.textContent = "Selecione uma data";
+        timeOptions.innerHTML = `
+            <p class="empty-message">
+                Primeiro escolha uma data.
+            </p>
+        `;
+        renderCalendar();
+    }
 
     document.querySelectorAll(".service-option").forEach(button => {
         const active = button.dataset.service === serviceId;
@@ -346,6 +559,73 @@ function changeStep(step) {
     hideFeedback();
 }
 
+function changeMobilePage(page) {
+    if (page < 1 || page > 4) return;
+
+    mobilePage = page;
+    mobileFlowActive = true;
+    document.body.classList.add("mobile-booking-active");
+    mobileBookingTop.hidden = false;
+
+    const pageDetails = {
+        1: { title: "Escolha seu profissional", step: 1 },
+        2: { title: "Escolha seu serviço", step: 2 },
+        3: { title: "Escolha data e horário", step: 3 },
+        4: { title: "Seus dados", step: 4 }
+    }[page];
+
+    mobilePageCount.textContent = `${page} de 4`;
+    mobilePageTitle.textContent = pageDetails.title;
+    mobileProgressFill.style.width = `${(page / 4) * 100}%`;
+    mobileBookingTop.querySelector('[role="progressbar"]')
+        .setAttribute("aria-valuenow", String(page));
+
+    mobileProfessionalPanel.classList.toggle("active", page === 1);
+    mobileServicePanel.classList.toggle("active", page === 2);
+
+    const contentStep = page <= 2 ? 1 : page - 1;
+    changeStep(contentStep);
+    bookingForm.scrollTop = 0;
+    document.querySelector(".booking-content").scrollTop = 0;
+}
+
+
+function returnToMobileWelcome() {
+    mobilePage = 0;
+    mobileFlowActive = false;
+    document.body.classList.remove("mobile-booking-active");
+    mobileBookingTop.hidden = true;
+    changeStep(1);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+
+function startMobileBooking(event) {
+    if (!isMobileViewport) return;
+
+    event.preventDefault();
+
+    if (bookingForm.hidden) {
+        resetBooking();
+    }
+
+    changeMobilePage(1);
+}
+
+
+function updateMobileViewport() {
+    isMobileViewport = mobileMediaQuery.matches;
+
+    if (!isMobileViewport) {
+        mobilePage = 0;
+        mobileFlowActive = false;
+        document.body.classList.remove("mobile-booking-active");
+        mobileBookingTop.hidden = true;
+    }
+
+    updateStepButtons();
+}
+
 
 function updateStepButtons() {
     const nextButtons = document.querySelectorAll(
@@ -353,7 +633,17 @@ function updateStepButtons() {
     );
 
     nextButtons.forEach(button => {
-        button.disabled = !selectedService;
+        if (isMobileViewport && mobileFlowActive) {
+            button.disabled = mobilePage === 1
+                ? !selectedProfessional
+                : !selectedProfessional || !selectedService;
+
+            button.querySelector(".mobile-next-label").textContent =
+                mobilePage === 1 ? "Escolher serviço" : "Escolher data e horário";
+            return;
+        }
+
+        button.disabled = !selectedService || !selectedProfessional;
     });
 
     const dateButtons = document.querySelectorAll(
@@ -369,6 +659,26 @@ function updateStepButtons() {
 document.querySelectorAll(".next-step").forEach(button => {
     button.addEventListener("click", () => {
 
+        if (currentStep === 1 && !selectedProfessional) {
+            showFeedback("Selecione um profissional para continuar.");
+            return;
+        }
+
+        if (currentStep === 1 && isMobileViewport && mobileFlowActive) {
+            if (mobilePage === 1) {
+                changeMobilePage(2);
+                return;
+            }
+
+            if (!selectedService) {
+                showFeedback("Selecione um serviço para continuar.");
+                return;
+            }
+
+            changeMobilePage(3);
+            return;
+        }
+
         if (currentStep === 1 && !selectedService) {
             showFeedback("Selecione um serviço para continuar.");
             return;
@@ -383,16 +693,48 @@ document.querySelectorAll(".next-step").forEach(button => {
             renderBookingSummary();
         }
 
-        changeStep(currentStep + 1);
+        if (isMobileViewport && mobileFlowActive) {
+            changeMobilePage(4);
+        } else {
+            changeStep(currentStep + 1);
+        }
     });
 });
 
 
 document.querySelectorAll(".prev-step").forEach(button => {
     button.addEventListener("click", () => {
-        changeStep(currentStep - 1);
+        if (isMobileViewport && mobileFlowActive) {
+            changeMobilePage(mobilePage - 1);
+        } else {
+            changeStep(currentStep - 1);
+        }
     });
 });
+
+mobileBackButton.addEventListener("click", () => {
+    if (mobilePage === 1) {
+        returnToMobileWelcome();
+    } else {
+        changeMobilePage(mobilePage - 1);
+    }
+});
+
+document.querySelector(".header .logo").addEventListener("click", event => {
+    if (!isMobileViewport || !mobileFlowActive) return;
+
+    event.preventDefault();
+    returnToMobileWelcome();
+});
+
+document.querySelector(".header-link").addEventListener("click", startMobileBooking);
+document.querySelector(".hero-text .primary-button").addEventListener("click", startMobileBooking);
+
+if (mobileMediaQuery.addEventListener) {
+    mobileMediaQuery.addEventListener("change", updateMobileViewport);
+} else {
+    mobileMediaQuery.addListener(updateMobileViewport);
+}
 
 
 /* =========================================
@@ -514,6 +856,30 @@ nextMonthButton.addEventListener("click", () => {
     renderCalendar();
 });
 
+mobileDatePicker.addEventListener("change", async () => {
+    const dateString = mobileDatePicker.value;
+
+    if (!dateString) return;
+
+    const selectedCalendarDate = new Date(`${dateString}T12:00:00`);
+
+    if (!BUSINESS_HOURS[selectedCalendarDate.getDay()]) {
+        mobileDatePicker.value = "";
+        selectedDate = null;
+        selectedTime = null;
+        selectedDateLabel.textContent = "Selecione uma data";
+        timeOptions.innerHTML = `
+            <p class="empty-message">
+                Não atendemos aos domingos. Escolha outro dia.
+            </p>
+        `;
+        updateStepButtons();
+        return;
+    }
+
+    await selectDate(dateString);
+});
+
 
 /* =========================================
    SELEÇÃO DE DATA
@@ -522,6 +888,7 @@ nextMonthButton.addEventListener("click", () => {
 async function selectDate(dateString) {
     selectedDate = dateString;
     selectedTime = null;
+    mobileDatePicker.value = dateString;
 
     renderCalendar();
 
@@ -593,6 +960,48 @@ function generateTimeSlots(dateString) {
     return slots;
 }
 
+function getServiceSlotKeys(startTime, duration) {
+    const durationInMinutes = Number(duration);
+
+    if (
+        !Number.isInteger(durationInMinutes) ||
+        durationInMinutes < SLOT_INTERVAL ||
+        durationInMinutes % SLOT_INTERVAL !== 0
+    ) {
+        throw new RangeError("A duração do serviço não é válida.");
+    }
+
+    const [hour, minute] = startTime.split(":").map(Number);
+    const startMinutes = hour * 60 + minute;
+    const slotCount = durationInMinutes / SLOT_INTERVAL;
+
+    return Array.from({ length: slotCount }, (_, index) => {
+        const totalMinutes = startMinutes + index * SLOT_INTERVAL;
+        const slotHour = String(Math.floor(totalMinutes / 60)).padStart(2, "0");
+        const slotMinute = String(totalMinutes % 60).padStart(2, "0");
+
+        return formatTimeKey(`${slotHour}:${slotMinute}`);
+    });
+}
+
+function serviceFitsBusinessHours(dateString, startTime, duration) {
+    const date = new Date(`${dateString}T12:00:00`);
+    const schedule = BUSINESS_HOURS[date.getDay()];
+
+    if (!schedule) return false;
+
+    const [openHour, openMinute] = schedule.open.split(":").map(Number);
+    const [closeHour, closeMinute] = schedule.close.split(":").map(Number);
+    const [startHour, startMinute] = startTime.split(":").map(Number);
+    const closeMinutes = closeHour * 60 + closeMinute;
+    const startMinutes = startHour * 60 + startMinute;
+
+    return (
+        startMinutes >= openHour * 60 + openMinute &&
+        startMinutes + Number(duration) <= closeMinutes
+    );
+}
+
 
 /* =========================================
    HORÁRIOS DISPONÍVEIS NO FIREBASE
@@ -600,22 +1009,40 @@ function generateTimeSlots(dateString) {
 
 async function renderAvailableTimes() {
     const dateString = selectedDate;
+    const professionalId = selectedProfessional?.id;
 
-    if (!dateString) return;
+    if (!dateString || !professionalId) return;
 
     try {
         const slotsReference = ref(
             database,
-            `slots/${dateString}`
+            `slots/${dateString}/${professionalId}`
         );
 
-        const snapshot = await get(slotsReference);
+        const legacySlotsReference = ref(database, `slots/${dateString}`);
+        const [snapshot, legacySnapshot] = await Promise.all([
+            get(slotsReference),
+            get(legacySlotsReference)
+        ]);
 
         const occupiedSlots = snapshot.exists()
             ? snapshot.val()
             : {};
+        const legacyOccupiedSlots = legacySnapshot.exists()
+            ? legacySnapshot.val()
+            : {};
 
-        const availableTimes = generateTimeSlots(dateString);
+        if (
+            selectedDate !== dateString ||
+            selectedProfessional?.id !== professionalId
+        ) {
+            return;
+        }
+
+        const serviceDuration = selectedService?.duration || SLOT_INTERVAL;
+        const availableTimes = generateTimeSlots(dateString).filter(time =>
+            serviceFitsBusinessHours(dateString, time, serviceDuration)
+        );
 
         timeOptions.innerHTML = "";
 
@@ -632,9 +1059,11 @@ async function renderAvailableTimes() {
         let availableCount = 0;
 
         availableTimes.forEach(time => {
-            const timeKey = formatTimeKey(time);
-
-            const occupied = occupiedSlots?.[timeKey] === true;
+            const slotKeys = getServiceSlotKeys(time, serviceDuration);
+            const occupied = slotKeys.some(timeKey =>
+                Boolean(occupiedSlots?.[timeKey]) ||
+                legacyOccupiedSlots?.[timeKey] === true
+            );
 
             const button = document.createElement("button");
 
@@ -711,11 +1140,16 @@ function selectTime(time) {
 ========================================= */
 
 function renderBookingSummary() {
-    if (!selectedService || !selectedDate || !selectedTime) {
+    if (!selectedProfessional || !selectedService || !selectedDate || !selectedTime) {
         return;
     }
 
     bookingSummary.innerHTML = `
+        <div class="summary-item">
+            <span>Profissional</span>
+            <strong>${escapeHTML(selectedProfessional.name)}</strong>
+        </div>
+
         <div class="summary-item">
             <span>Serviço</span>
             <strong>${escapeHTML(selectedService.name)}</strong>
@@ -778,6 +1212,21 @@ customerPhone.addEventListener("input", event => {
    CONFIRMAÇÃO DO AGENDAMENTO
 ========================================= */
 
+async function releaseReservedSlots(slotReferences, reservationToken) {
+    const transactions = await Promise.all(
+        slotReferences.map(slotReference =>
+            runTransaction(slotReference, currentValue =>
+                currentValue === reservationToken ? null : undefined
+            )
+        )
+    );
+
+    if (transactions.some(transaction => !transaction.committed)) {
+        throw new Error("Não foi possível liberar todos os horários reservados.");
+    }
+}
+
+
 async function confirmBooking(event) {
     event.preventDefault();
 
@@ -785,8 +1234,8 @@ async function confirmBooking(event) {
 
     hideFeedback();
 
-    if (!selectedService || !selectedDate || !selectedTime) {
-        showFeedback("Confira o serviço, a data e o horário.");
+    if (!selectedProfessional || !selectedService || !selectedDate || !selectedTime) {
+        showFeedback("Confira o profissional, o serviço, a data e o horário.");
         return;
     }
 
@@ -794,7 +1243,7 @@ async function confirmBooking(event) {
 
     const phone = customerPhone.value.trim();
 
-    const notes = customerNotes.value.trim().slice(0, 500);
+    const notes = customerNotes.value.trim().slice(0, 300);
 
     const phoneNumbers = phone.replace(/\D/g, "");
 
@@ -827,75 +1276,93 @@ async function confirmBooking(event) {
 
     confirmButton.textContent = "Confirmando...";
 
+    const reservationToken = `${Date.now()}_${Math.random().toString(36).slice(2)}`;
+    const reservedSlotReferences = [];
+    let appointmentSaved = false;
+
     try {
         const timeKey = formatTimeKey(selectedTime);
-
-        const slotReference = ref(
-            database,
-            `slots/${selectedDate}/${timeKey}`
+        const slotKeys = getServiceSlotKeys(
+            selectedTime,
+            selectedService.duration
+        );
+        const slotReferences = slotKeys.map(slotKey =>
+            ref(
+                database,
+                `slots/${selectedDate}/${selectedProfessional.id}/${slotKey}`
+            )
         );
 
-        /*
-         * TRANSAÇÃO:
-         * Só permite que o primeiro cliente
-         * reserve aquele horário.
-         */
+        for (const slotReference of slotReferences) {
+            const transaction = await runTransaction(
+                slotReference,
+                currentValue => currentValue === null
+                    ? reservationToken
+                    : undefined
+            );
 
-        const transaction = await runTransaction(
-            slotReference,
-            currentValue => {
-                if (currentValue === null) {
-                    return true;
-                }
+            if (!transaction.committed) {
+                await releaseReservedSlots(
+                    reservedSlotReferences,
+                    reservationToken
+                );
+                reservedSlotReferences.length = 0;
+
+                showFeedback(
+                    "Esse horário acabou de ser reservado por outra pessoa. Escolha outro."
+                );
+
+                selectedTime = null;
+                changeStep(2);
+                await renderAvailableTimes();
 
                 return;
             }
-        );
 
-        if (!transaction.committed) {
-            showFeedback(
-                "Esse horário acabou de ser reservado por outra pessoa. Escolha outro."
-            );
-
-            selectedTime = null;
-
-            changeStep(2);
-
-            await renderAvailableTimes();
-
-            return;
+            reservedSlotReferences.push(slotReference);
         }
 
-        /*
-         * O horário foi bloqueado.
-         * Agora registramos os dados do cliente.
-         */
-
+        const storageKey = `${timeKey}_${selectedProfessional.id}`;
         const appointmentReference = ref(
             database,
-            `appointments/${selectedDate}/${timeKey}`
+            `appointments/${selectedDate}/${storageKey}`
         );
 
         const appointmentData = {
             name: name,
             phone: phone,
+            professional: selectedProfessional.name,
+            professionalId: selectedProfessional.id,
             service: selectedService.name,
+            serviceId: selectedService.id,
+            serviceDuration: selectedService.duration,
             date: selectedDate,
             time: selectedTime,
             timeKey: timeKey,
+            storageKey: storageKey,
+            slotKeys,
             notes: notes,
             status: "pendente",
             createdAt: Date.now()
         };
 
-        await set(
-            appointmentReference,
-            appointmentData
-        );
+        await set(appointmentReference, appointmentData);
+        appointmentSaved = true;
 
         showBookingSuccess(appointmentData);
 
     } catch (error) {
+        if (!appointmentSaved && reservedSlotReferences.length > 0) {
+            try {
+                await releaseReservedSlots(
+                    reservedSlotReferences,
+                    reservationToken
+                );
+            } catch (releaseError) {
+                console.error("Erro ao liberar os horários reservados:", releaseError);
+            }
+        }
+
         console.error("Erro ao realizar agendamento:", error);
 
         showFeedback(
@@ -927,6 +1394,7 @@ bookingForm.addEventListener(
 
 function showBookingSuccess(appointment) {
     bookingForm.hidden = true;
+    mobileBookingTop.hidden = true;
 
     bookingSuccess.hidden = false;
 
@@ -934,6 +1402,11 @@ function showBookingSuccess(appointment) {
         <div class="success-detail">
             <span>Cliente</span>
             <strong>${escapeHTML(appointment.name)}</strong>
+        </div>
+
+        <div class="success-detail">
+            <span>Profissional</span>
+            <strong>${escapeHTML(appointment.professional)}</strong>
         </div>
 
         <div class="success-detail">
@@ -968,8 +1441,9 @@ function showBookingSuccess(appointment) {
    NOVO AGENDAMENTO
 ========================================= */
 
-document.getElementById("new-booking").addEventListener("click", () => {
+function resetBooking() {
     selectedService = null;
+    selectedProfessional = null;
     selectedDate = null;
     selectedTime = null;
 
@@ -991,7 +1465,14 @@ document.getElementById("new-booking").addEventListener("click", () => {
         button.setAttribute("aria-pressed", "false");
     });
 
+    professionalOptions.querySelectorAll(".professional-option").forEach(button => {
+        button.classList.remove("selected");
+        button.setAttribute("aria-pressed", "false");
+    });
+
+    selectedProfessionalName.textContent = "Selecione um profissional";
     selectedDateLabel.textContent = "Selecione uma data";
+    mobileDatePicker.value = "";
 
     timeOptions.innerHTML = `
         <p class="empty-message">
@@ -1002,11 +1483,22 @@ document.getElementById("new-booking").addEventListener("click", () => {
     renderCalendar();
 
     changeStep(1);
+}
 
-    window.scrollTo({
-        top: document.getElementById("agendamento").offsetTop,
-        behavior: "smooth"
-    });
+
+document.getElementById("new-booking").addEventListener("click", event => {
+    event.preventDefault();
+
+    resetBooking();
+
+    if (isMobileViewport) {
+        changeMobilePage(1);
+    } else {
+        window.scrollTo({
+            top: document.getElementById("agendamento").offsetTop,
+            behavior: "smooth"
+        });
+    }
 });
 
 
@@ -1020,6 +1512,19 @@ function initializeBooking() {
     }
 
     renderServices();
+
+    renderProfessionals();
+
+    loadSiteSettings();
+
+    mobileDatePicker.min = formatDate(getTodayWithoutTime());
+    mobileDatePicker.max = formatDate(
+        new Date(
+            today.getFullYear(),
+            today.getMonth() + MAX_MONTHS_AHEAD + 1,
+            0
+        )
+    );
 
     renderCalendar();
 
