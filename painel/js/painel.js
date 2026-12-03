@@ -7,7 +7,8 @@ import {
   update,
   push,
   set,
-  get
+  get,
+  remove
 } from "../../js/firebase.js";
 import {
   SLOT_INTERVAL,
