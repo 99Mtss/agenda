@@ -137,14 +137,14 @@ img {
 
 .logo-icon.has-business-logo {
     overflow: hidden;
-    background: white;
+    background: #000;
 }
 
 .logo-icon img {
     width: 100%;
     height: 100%;
     object-fit: contain;
-    padding: 3px;
+    padding: 0;
 }
 
 .logo-light {
@@ -326,14 +326,14 @@ img {
 
 .hero-mark.has-business-logo {
     overflow: hidden;
-    background: white;
+    background: #000;
 }
 
 .hero-mark img {
     width: 100%;
     height: 100%;
     object-fit: contain;
-    padding: 12px;
+    padding: 0;
     border-radius: 50%;
 }
 
@@ -1408,7 +1408,7 @@ img {
 ========================================= */
 
 .footer {
-    padding: 38px 0;
+    padding: 16px 0;
 
     background: #252a30;
     color: white;
@@ -1416,11 +1416,9 @@ img {
 
 .footer-content {
     display: flex;
-    flex-direction: column;
+    justify-content: space-between;
     align-items: center;
-    gap: 14px;
-
-    text-align: center;
+    gap: 16px;
 }
 
 .footer .logo {
@@ -1432,15 +1430,110 @@ img {
 }
 
 .footer-content > p {
+    display: none;
+}
+
+.footer-socials {
+    display: flex;
+    flex: 1;
+    justify-content: center;
+    align-items: center;
+    gap: 0;
+}
+
+.footer-socials-title {
+    display: none;
+}
+
+.footer-social-links {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.footer-social-link {
+    min-width: 0;
+    min-height: 42px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 10px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.04);
+    color: #fff;
+    text-align: left;
+    text-decoration: none;
+    transition: background 0.2s, border-color 0.2s, transform 0.2s;
+}
+
+.footer-social-link:hover {
+    transform: translateY(-2px);
+    border-color: rgba(199, 123, 80, 0.7);
+    background: rgba(255, 255, 255, 0.08);
+}
+
+.footer-social-link:focus-visible {
+    outline: 2px solid #c77b50;
+    outline-offset: 3px;
+}
+
+.social-icon {
+    width: 28px;
+    height: 28px;
+    flex: 0 0 auto;
+    display: grid;
+    place-items: center;
+    border-radius: 10px;
+    background: rgba(199, 123, 80, 0.16);
+    color: #e49a6c;
+    font-size: 13px;
+    font-weight: 800;
+    text-transform: uppercase;
+}
+
+.instagram-icon {
+    padding: 6px;
+}
+
+.footer-whatsapp-icon {
+    background: rgba(47, 184, 110, 0.14);
+    color: #53d18b;
+    padding: 6px;
+}
+
+.social-link-copy {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.social-link-copy strong {
+    font-size: 10px;
+}
+
+.social-link-copy small {
     color: #b8c2bb;
-    font-size: 11px;
+    font-size: 9px;
+}
+
+.social-link-arrow {
+    display: none;
+}
+
+@media (min-width: 681px) {
+    .footer-social-link[href*="wa.me"] {
+        display: none;
+    }
 }
 
 .copyright {
-    margin-top: 10px;
-
+    margin: 0;
     color: #829087;
     font-size: 9px;
+    text-align: right;
 }
 
 
@@ -1482,15 +1575,8 @@ img {
 .whatsapp-icon {
     width: 23px;
     height: 23px;
-
-    display: grid;
-    place-items: center;
-
-    border: 2px solid white;
-    border-radius: 50%;
-
-    font-size: 15px;
-    font-weight: 800;
+    flex: 0 0 auto;
+    color: currentColor;
 }
 
 
@@ -1547,9 +1633,12 @@ textarea:focus-visible {
 @media (max-width: 680px) {
 
     .services,
-    .booking,
-    .footer {
+    .booking {
         display: none;
+    }
+
+    .footer {
+        display: block;
     }
 
     .whatsapp-float {
@@ -1595,16 +1684,20 @@ textarea:focus-visible {
         display: none;
     }
 
+    body.mobile-booking-active .footer {
+        display: none;
+    }
+
     body.mobile-booking-active .header-link {
         display: none;
     }
 
     .hero {
-        min-height: calc(100vh - 64px);
-        min-height: calc(100svh - 64px);
+        min-height: calc(100vh - 132px);
+        min-height: calc(100dvh - 132px);
         display: flex;
         align-items: center;
-        padding: 24px 0;
+        padding: 16px 0 10px;
     }
 
     .hero-content {
@@ -2029,7 +2122,45 @@ textarea:focus-visible {
     }
 
     .footer {
-        padding: 32px 0;
+        padding: 6px 0;
+    }
+
+    .footer-content {
+        flex-direction: column;
+        gap: 4px;
+        text-align: center;
+    }
+
+    .footer .logo {
+        display: none;
+    }
+
+    .footer-socials {
+        width: 100%;
+    }
+
+    .footer-social-links {
+        flex-wrap: nowrap;
+        gap: 6px;
+    }
+
+    .footer-social-link {
+        min-height: 40px;
+        gap: 6px;
+        padding: 5px 8px;
+    }
+
+    .social-icon {
+        width: 24px;
+        height: 24px;
+        border-radius: 8px;
+        font-size: 9px;
+    }
+
+    .copyright {
+        width: 100%;
+        font-size: 8px;
+        text-align: center;
     }
 
     .whatsapp-float {
@@ -2092,8 +2223,9 @@ textarea:focus-visible {
     }
 
     .hero {
-        min-height: calc(100vh - 56px);
-        min-height: calc(100svh - 56px);
+        min-height: calc(100vh - 122px);
+        min-height: calc(100dvh - 122px);
+        padding: 8px 0 6px;
     }
 
     .mobile-booking-top {
@@ -2221,6 +2353,36 @@ textarea:focus-visible {
     }
 
     .booking-step[data-content="3"] .booking-actions {
+        margin-top: 10px;
+    }
+
+}
+
+@media (max-width: 680px) and (max-height: 600px) {
+
+    .hero {
+        padding: 2px 0;
+    }
+
+    .hero-mark {
+        width: 86px;
+        height: 86px;
+        margin: 8px auto;
+    }
+
+    .hero h1 {
+        font-size: clamp(28px, 8.5vw, 34px);
+    }
+
+    .hero-text > p {
+        margin-top: 10px;
+    }
+
+    .hero-text > .primary-button {
+        margin-top: 14px;
+    }
+
+    .hero-note {
         margin-top: 10px;
     }
 

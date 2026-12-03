@@ -25,15 +25,6 @@ import {
     runTransaction
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
 
-import {
-    getStorage,
-    ref as storageRef,
-    uploadBytes,
-    getDownloadURL,
-    deleteObject
-} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-storage.js";
-
-
 /* =========================================
    FIREBASE CONFIG
 ========================================= */
@@ -43,7 +34,6 @@ const firebaseConfig = {
     authDomain: "barberagenda-e3155.firebaseapp.com",
     databaseURL: "https://barberagenda-e3155-default-rtdb.firebaseio.com",
     projectId: "barberagenda-e3155",
-    storageBucket: "barberagenda-e3155.firebasestorage.app",
     messagingSenderId: "949634950729",
     appId: "1:949634950729:web:1084ac2864915745c0c198"
 };
@@ -68,7 +58,6 @@ const auth = getAuth(app);
 ========================================= */
 
 const database = getDatabase(app);
-const storage = getStorage(app);
 
 
 /* =========================================
@@ -79,7 +68,6 @@ export {
     app,
     auth,
     database,
-    storage,
 
     ref,
     set,
@@ -93,8 +81,4 @@ export {
     orderByChild,
     equalTo,
     runTransaction,
-    storageRef,
-    uploadBytes,
-    getDownloadURL,
-    deleteObject
 };

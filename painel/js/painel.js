@@ -7,17 +7,11 @@ import {
   update,
   push,
   set,
-  get,
-  storage,
-  storageRef,
-  uploadBytes,
-  getDownloadURL,
-  deleteObject
+  get
 } from "../../js/firebase.js";
 import {
-  DEFAULT_PROFESSIONALS,
-  DEFAULT_SERVICES,
   SLOT_INTERVAL,
+  formatTimeKey,
   normalizeProfessionals,
   normalizeServices
 } from "../../js/catalog.js";
@@ -60,10 +54,14 @@ const serviceDurationInput = document.getElementById("service-duration");
 const serviceSubmit = document.getElementById("service-submit");
 const serviceCancel = document.getElementById("service-cancel");
 const servicesList = document.getElementById("services-list");
-const logoFileInput = document.getElementById("business-logo-file");
-const logoPreview = document.getElementById("business-logo-preview");
-const uploadLogoButton = document.getElementById("upload-business-logo");
-
+const availabilityBlockForm = document.getElementById("availability-block-form");
+const availabilityBlockDate = document.getElementById("availability-block-date");
+const availabilityBlockMode = document.getElementById("availability-block-mode");
+const availabilityTimeRange = document.getElementById("availability-time-range");
+const availabilityBlockStart = document.getElementById("availability-block-start");
+const availabilityBlockEnd = document.getElementById("availability-block-end");
+const availabilityBlockSubmit = document.getElementById("availability-block-submit");
+const availabilityBlocksList = document.getElementById("availability-blocks-list");
 // Elementos do modal
 const appointmentModal = document.getElementById("appointment-modal");
 const closeAppointmentModal = document.getElementById("close-appointment-modal");
@@ -78,11 +76,11 @@ let currentFilter = "todos";
 let unsubscribeAppointments = null;
 let unsubscribeHistory = null;
 let unsubscribeCatalog = null;
-let unsubscribeBranding = null;
+let unsubscribeAvailabilityBlocks = null;
 
-let professionals = DEFAULT_PROFESSIONALS.map(item => ({ ...item }));
-let services = DEFAULT_SERVICES.map(item => ({ ...item }));
-let branding = { logoUrl: "", storagePath: "" };
+let professionals = [];
+let services = [];
+let availabilityBlocks = {};
 let editingProfessionalId = null;
 let editingServiceId = null;
 
@@ -243,56 +241,291 @@ function renderServicesSettings() {
   `).join("");
 }
 
-function renderBrandingPreview(logoUrl) {
-  if (!logoPreview) return;
+function getTimeMinutes(time) {
+  const match = /^([01]\d|2[0-3])[:-]([0-5]\d)$/.exec(String(time));
 
-  logoPreview.replaceChildren();
+  if (!match || Number(match[2]) % SLOT_INTERVAL !== 0) return null;
 
-  if (!logoUrl) {
-    logoPreview.textContent = logoPreview.dataset.fallback || "B.";
+  return Number(match[1]) * 60 + Number(match[2]);
+}
+
+function formatTimeFromMinutes(minutes) {
+  const hour = String(Math.floor(minutes / 60)).padStart(2, "0");
+  const minute = String(minutes % 60).padStart(2, "0");
+  return `${hour}:${minute}`;
+}
+
+function getBlockedIntervals(slots) {
+  const blockedTimes = Object.keys(slots || {})
+    .filter(time => slots[time] === true && getTimeMinutes(time) !== null)
+    .sort((first, second) => getTimeMinutes(first) - getTimeMinutes(second));
+
+  if (blockedTimes.length === 0) return [];
+
+  const intervals = [];
+  let intervalStart = getTimeMinutes(blockedTimes[0]);
+  let intervalEnd = intervalStart + SLOT_INTERVAL;
+
+  blockedTimes.slice(1).forEach(time => {
+    const minutes = getTimeMinutes(time);
+
+    if (minutes === intervalEnd) {
+      intervalEnd += SLOT_INTERVAL;
+      return;
+    }
+
+    intervals.push(
+      `${formatTimeFromMinutes(intervalStart)}–${formatTimeFromMinutes(intervalEnd)}`
+    );
+    intervalStart = minutes;
+    intervalEnd = minutes + SLOT_INTERVAL;
+  });
+
+  intervals.push(
+    `${formatTimeFromMinutes(intervalStart)}–${formatTimeFromMinutes(intervalEnd)}`
+  );
+
+  return intervals;
+}
+
+function renderAvailabilityBlocks() {
+  if (!availabilityBlocksList) return;
+
+  const entries = Object.entries(availabilityBlocks)
+    .filter(([, block]) => block && typeof block === "object" && !Array.isArray(block))
+    .filter(([, block]) => block.fullDay === true || getBlockedIntervals(block.slots).length > 0)
+    .sort(([firstDate], [secondDate]) => firstDate.localeCompare(secondDate));
+
+  if (entries.length === 0) {
+    availabilityBlocksList.innerHTML =
+      '<li class="settings-list-empty">Nenhum bloqueio cadastrado.</li>';
     return;
   }
 
-  const image = document.createElement("img");
-  image.src = logoUrl;
-  image.alt = "";
-  image.addEventListener("error", () => {
-    console.error("Não foi possível carregar a prévia da logo.");
-    logoPreview.textContent = logoPreview.dataset.fallback || "B.";
-  }, { once: true });
+  availabilityBlocksList.innerHTML = entries.map(([date, block]) => {
+    const intervals = getBlockedIntervals(block.slots);
+    const description = block.fullDay === true
+      ? "Dia inteiro fechado"
+      : intervals.join(", ");
 
-  logoPreview.appendChild(image);
+    return `
+      <li class="settings-list-item">
+        <div>
+          <strong>${escapeHTML(formatDate(date))}</strong>
+          <small>${escapeHTML(description)}</small>
+        </div>
+        <div class="settings-list-actions">
+          <button
+            type="button"
+            class="settings-item-action danger"
+            data-remove-availability-block="${escapeHTML(date)}"
+          >Remover</button>
+        </div>
+      </li>
+    `;
+  }).join("");
 }
+
+function getSlotsInRange(startTime, endTime) {
+  const startMinutes = getTimeMinutes(startTime);
+  const endMinutes = getTimeMinutes(endTime);
+
+  if (
+    startMinutes === null ||
+    endMinutes === null ||
+    startMinutes >= endMinutes
+  ) {
+    return null;
+  }
+
+  const slots = [];
+
+  for (
+    let minutes = startMinutes;
+    minutes < endMinutes;
+    minutes += SLOT_INTERVAL
+  ) {
+    slots.push(formatTimeFromMinutes(minutes));
+  }
+
+  return slots;
+}
+
+function getAppointmentSlotKeys(appointment) {
+  if (Array.isArray(appointment.slotKeys)) {
+    return appointment.slotKeys
+      .map(time => getTimeMinutes(time))
+      .filter(minutes => minutes !== null)
+      .map(formatTimeFromMinutes);
+  }
+
+  const startTime = appointment.time || appointment.timeKey;
+  const startMinutes = getTimeMinutes(startTime);
+  const duration = Number(appointment.serviceDuration) || SLOT_INTERVAL;
+
+  if (
+    startMinutes === null ||
+    !Number.isInteger(duration) ||
+    duration < SLOT_INTERVAL ||
+    duration % SLOT_INTERVAL !== 0
+  ) {
+    return [];
+  }
+
+  return Array.from(
+    { length: duration / SLOT_INTERVAL },
+    (_, index) => formatTimeFromMinutes(startMinutes + index * SLOT_INTERVAL)
+  );
+}
+
+function countOverlappingAppointments(appointments, blockedSlots, fullDay) {
+  if (!appointments || typeof appointments !== "object") return 0;
+
+  return Object.values(appointments).filter(appointment => {
+    if (!appointment || typeof appointment !== "object") return false;
+    if (fullDay) return true;
+
+    return getAppointmentSlotKeys(appointment)
+      .some(time => blockedSlots.includes(time));
+  }).length;
+}
+
+function updateAvailabilityBlockFields() {
+  const blockHours = availabilityBlockMode.value === "hours";
+  availabilityTimeRange.hidden = !blockHours;
+  availabilityBlockStart.required = blockHours;
+  availabilityBlockEnd.required = blockHours;
+}
+
+availabilityBlockDate.min = getLocalDateString();
+updateAvailabilityBlockFields();
+availabilityBlockMode.addEventListener("change", updateAvailabilityBlockFields);
+
+availabilityBlockForm.addEventListener("submit", async event => {
+  event.preventDefault();
+
+  if (!availabilityBlockForm.reportValidity()) return;
+
+  const date = availabilityBlockDate.value;
+  const blockFullDay = availabilityBlockMode.value === "day";
+  const slotsToBlock = blockFullDay
+    ? []
+    : getSlotsInRange(
+      availabilityBlockStart.value,
+      availabilityBlockEnd.value
+    );
+
+  if (
+    !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+    getLocalDateString(new Date(`${date}T12:00:00`)) !== date
+  ) {
+    showSettingsFeedback("Selecione uma data válida.", "error");
+    return;
+  }
+
+  if (!blockFullDay && !slotsToBlock) {
+    showSettingsFeedback(
+      "Informe uma faixa válida, em intervalos de 30 minutos, com o horário final após o inicial.",
+      "error"
+    );
+    return;
+  }
+
+  const datePath = `siteSettings/availabilityBlocks/${date}`;
+  const dateReference = ref(database, datePath);
+
+  availabilityBlockSubmit.disabled = true;
+
+  try {
+    const currentBlockSnapshot = await get(dateReference);
+    const currentBlock = currentBlockSnapshot.val() || {};
+
+    if (!blockFullDay && currentBlock.fullDay === true) {
+      showSettingsFeedback("Essa data já está bloqueada o dia inteiro.", "warning");
+      return;
+    }
+
+    const appointmentsSnapshot = await get(ref(database, `appointments/${date}`));
+    const overlappingAppointments = countOverlappingAppointments(
+      appointmentsSnapshot.val(),
+      blockFullDay ? [] : slotsToBlock,
+      blockFullDay
+    );
+
+    if (blockFullDay) {
+      await set(dateReference, { fullDay: true });
+    } else {
+      const currentSlots = currentBlock.slots &&
+        typeof currentBlock.slots === "object" &&
+        !Array.isArray(currentBlock.slots)
+        ? currentBlock.slots
+        : {};
+      const newSlots = slotsToBlock.filter(
+        time => currentSlots[formatTimeKey(time)] !== true
+      );
+
+      if (newSlots.length === 0) {
+        showSettingsFeedback("Essa faixa já estava bloqueada.", "warning");
+        return;
+      }
+
+      await update(
+        ref(database, `${datePath}/slots`),
+        Object.fromEntries(
+          newSlots.map(time => [formatTimeKey(time), true])
+        )
+      );
+    }
+
+    availabilityBlockForm.reset();
+    availabilityBlockDate.min = getLocalDateString();
+    updateAvailabilityBlockFields();
+
+    const savedMessage = blockFullDay
+      ? "O dia inteiro foi bloqueado."
+      : `Horários bloqueados: ${slotsToBlock[0]} até ${formatTimeFromMinutes(
+        getTimeMinutes(slotsToBlock[slotsToBlock.length - 1]) + SLOT_INTERVAL
+      )}.`;
+    const appointmentMessage = overlappingAppointments > 0
+      ? ` ${overlappingAppointments} agendamento(s) existente(s) foram mantidos; revise-os na lista.`
+      : "";
+
+    showSettingsFeedback(
+      savedMessage + appointmentMessage,
+      overlappingAppointments > 0 ? "warning" : "success"
+    );
+  } catch (error) {
+    showSettingsError("salvar o bloqueio da agenda", error);
+  } finally {
+    availabilityBlockSubmit.disabled = false;
+  }
+});
+
+availabilityBlocksList.addEventListener("click", async event => {
+  const button = event.target.closest("[data-remove-availability-block]");
+
+  if (!button) return;
+
+  const date = button.dataset.removeAvailabilityBlock;
+
+  if (!window.confirm(`Remover todos os bloqueios de ${formatDate(date)}?`)) {
+    return;
+  }
+
+  button.disabled = true;
+
+  try {
+    await remove(ref(database, `siteSettings/availabilityBlocks/${date}`));
+    showSettingsFeedback(`Bloqueios de ${formatDate(date)} removidos.`);
+  } catch (error) {
+    showSettingsError("remover o bloqueio da agenda", error);
+  } finally {
+    button.disabled = false;
+  }
+});
 
 function getCatalogPath(kind) {
   return `siteSettings/catalog/${kind}`;
-}
-
-function getDefaultCatalog(kind) {
-  return kind === "professionals"
-    ? DEFAULT_PROFESSIONALS
-    : DEFAULT_SERVICES;
-}
-
-function toCatalogObject(items) {
-  return Object.fromEntries(items.map(({ id, ...item }) => [id, item]));
-}
-
-async function ensureCatalogCollection(kind) {
-  const collectionReference = ref(database, getCatalogPath(kind));
-  const snapshot = await get(collectionReference);
-
-  if (snapshot.exists()) {
-    if (kind === "professionals") {
-      normalizeProfessionals(snapshot.val());
-    } else {
-      normalizeServices(snapshot.val());
-    }
-
-    return;
-  }
-
-  await set(collectionReference, toCatalogObject(getDefaultCatalog(kind)));
 }
 
 function loadSettings() {
@@ -317,41 +550,23 @@ function loadSettings() {
     error => showSettingsError("carregar funcionários e serviços", error)
   );
 
-  unsubscribeBranding = onValue(
-    ref(database, "siteSettings/branding"),
+  unsubscribeAvailabilityBlocks = onValue(
+    ref(database, "siteSettings/availabilityBlocks"),
     snapshot => {
-      try {
-        const nextBranding = snapshot.val() || {};
+      const value = snapshot.val() || {};
 
-        if (
-          typeof nextBranding !== "object" ||
-          Array.isArray(nextBranding)
-        ) {
-          throw new TypeError("Os dados da logo estão em um formato inválido.");
-        }
-
-        const logoUrl = nextBranding.logoUrl || "";
-        const storagePath = nextBranding.storagePath || "";
-
-        if (logoUrl) {
-          const parsedUrl = new URL(logoUrl);
-
-          if (parsedUrl.protocol !== "https:") {
-            throw new TypeError("A URL da logo precisa usar HTTPS.");
-          }
-        }
-
-        if (typeof storagePath !== "string") {
-          throw new TypeError("O caminho da logo está inválido.");
-        }
-
-        branding = { logoUrl, storagePath };
-        renderBrandingPreview(logoUrl);
-      } catch (error) {
-        showSettingsError("carregar a logo da empresa", error);
+      if (typeof value !== "object" || Array.isArray(value)) {
+        showSettingsError(
+          "carregar os bloqueios da agenda",
+          new TypeError("A lista de bloqueios está em um formato inválido.")
+        );
+        return;
       }
+
+      availabilityBlocks = value;
+      renderAvailabilityBlocks();
     },
-    error => showSettingsError("carregar a logo da empresa", error)
+    error => showSettingsError("carregar os bloqueios da agenda", error)
   );
 }
 
@@ -366,6 +581,16 @@ function showTableMessage(message) {
       </td>
     </tr>
   `;
+}
+
+function getAppointmentTime(appointment, timeKey) {
+  const match = /^(\d{2})[-:](\d{2})$/.exec(String(timeKey || ""));
+
+  return match
+    ? `${match[1]}:${match[2]}`
+    : typeof appointment.time === "string"
+      ? appointment.time
+      : "";
 }
 
 // Transformar agendamentos ativos em lista
@@ -386,10 +611,13 @@ function normalizeAppointments(data) {
         return;
       }
 
+      const normalizedTimeKey = appointment.timeKey || timeKey;
+
       appointments.push({
         ...appointment,
         date: appointment.date || date,
-        timeKey: appointment.timeKey || timeKey,
+        time: getAppointmentTime(appointment, normalizedTimeKey),
+        timeKey: normalizedTimeKey,
         storageKey: appointment.storageKey || timeKey,
         isHistory: false
       });
@@ -422,10 +650,13 @@ function normalizeHistory(data) {
           return;
         }
 
+        const normalizedTimeKey = appointment.timeKey || timeKey;
+
         history.push({
           ...appointment,
           date: appointment.date || date,
-          timeKey: appointment.timeKey || timeKey,
+          time: getAppointmentTime(appointment, normalizedTimeKey),
+          timeKey: normalizedTimeKey,
           storageKey: appointment.storageKey || timeKey,
           historyId,
           isHistory: true
@@ -1116,7 +1347,7 @@ function resetProfessionalForm() {
 function resetServiceForm() {
   serviceForm?.reset();
   editingServiceId = null;
-  serviceDurationInput.value = String(SLOT_INTERVAL);
+  serviceDurationInput.value = "";
   serviceSubmit.textContent = "Adicionar serviço";
   serviceCancel.hidden = true;
 }
@@ -1155,8 +1386,6 @@ if (professionalForm) {
     professionalSubmit.disabled = true;
 
     try {
-      await ensureCatalogCollection("professionals");
-
       const currentItem = editingProfessionalId
         ? professionals.find(item => item.id === editingProfessionalId)
         : null;
@@ -1216,8 +1445,6 @@ if (serviceForm) {
     serviceSubmit.disabled = true;
 
     try {
-      await ensureCatalogCollection("services");
-
       const currentItem = editingServiceId
         ? services.find(item => item.id === editingServiceId)
         : null;
@@ -1280,7 +1507,6 @@ async function handleCatalogAction(event, singularKind, catalogKind, items) {
   button.disabled = true;
 
   try {
-    await ensureCatalogCollection(catalogKind);
     await update(
       ref(database, `${getCatalogPath(catalogKind)}/${item.id}`),
       { active: !item.active }
@@ -1308,89 +1534,6 @@ servicesList?.addEventListener("click", event => {
 
 professionalCancel?.addEventListener("click", resetProfessionalForm);
 serviceCancel?.addEventListener("click", resetServiceForm);
-
-uploadLogoButton?.addEventListener("click", async () => {
-  const file = logoFileInput.files?.[0];
-  const allowedTypes = {
-    "image/png": "png",
-    "image/jpeg": "jpg",
-    "image/webp": "webp"
-  };
-
-  if (!file) {
-    showSettingsFeedback("Escolha uma imagem antes de salvar a logo.", "error");
-    return;
-  }
-
-  if (!allowedTypes[file.type]) {
-    showSettingsFeedback("Use uma imagem PNG, JPG ou WebP.", "error");
-    return;
-  }
-
-  if (file.size > 5 * 1024 * 1024) {
-    showSettingsFeedback("A imagem precisa ter no máximo 5 MB.", "error");
-    return;
-  }
-
-  uploadLogoButton.disabled = true;
-  uploadLogoButton.textContent = "Enviando...";
-
-  const storagePath =
-    `business-logos/${OWNER_UID}/${Date.now()}-${Math.random().toString(36).slice(2)}.${allowedTypes[file.type]}`;
-  const uploadedLogoReference = storageRef(storage, storagePath);
-
-  try {
-    const uploadResult = await uploadBytes(uploadedLogoReference, file, {
-      contentType: file.type
-    });
-    const logoUrl = await getDownloadURL(uploadResult.ref);
-
-    try {
-      await set(ref(database, "siteSettings/branding"), {
-        logoUrl,
-        storagePath,
-        updatedAt: Date.now()
-      });
-    } catch (error) {
-      try {
-        await deleteObject(uploadedLogoReference);
-      } catch (cleanupError) {
-        console.error("Não foi possível remover o upload incompleto:", cleanupError);
-      }
-
-      throw error;
-    }
-
-    const previousStoragePath = branding.storagePath;
-    branding = { logoUrl, storagePath };
-    renderBrandingPreview(logoUrl);
-    logoFileInput.value = "";
-
-    if (
-      previousStoragePath &&
-      previousStoragePath !== storagePath &&
-      previousStoragePath.startsWith(`business-logos/${OWNER_UID}/`)
-    ) {
-      try {
-        await deleteObject(storageRef(storage, previousStoragePath));
-      } catch (error) {
-        console.error("A logo foi atualizada, mas o arquivo antigo não pôde ser removido:", error);
-        showSettingsFeedback(
-          "Logo atualizada. Não foi possível remover o arquivo antigo do Firebase Storage.",
-          "warning"
-        );
-        return;
-      }
-    }
-
-    showSettingsFeedback("Logo da empresa atualizada.");
-  } catch (error) {
-    showSettingsError("enviar a logo", error);
-  } finally {
-    uploadLogoButton.disabled = false;
-    uploadLogoButton.textContent = "Salvar logo";
-  }
-});
 
 // =========================================
 // MENU MOBILE
@@ -1467,8 +1610,8 @@ if (logoutButton) {
         unsubscribeCatalog();
       }
 
-      if (unsubscribeBranding) {
-        unsubscribeBranding();
+      if (unsubscribeAvailabilityBlocks) {
+        unsubscribeAvailabilityBlocks();
       }
 
       await signOut(auth);

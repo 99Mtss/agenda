@@ -1,38 +1,8 @@
 export const SLOT_INTERVAL = 30;
 
-export const DEFAULT_SERVICES = [
-    {
-        id: "corte",
-        name: "Corte masculino",
-        description: "Corte tradicional ou moderno",
-        price: 35,
-        duration: 30,
-        active: true
-    },
-    {
-        id: "barba",
-        name: "Barba",
-        description: "Modelagem e acabamento",
-        price: 25,
-        duration: 30,
-        active: true
-    },
-    {
-        id: "corte-barba",
-        name: "Corte + Barba",
-        description: "Experiência completa",
-        price: 55,
-        duration: 30,
-        active: true
-    }
-];
-
-export const DEFAULT_PROFESSIONALS = [
-    { id: "joao", name: "João", active: true },
-    { id: "lucas", name: "Lucas", active: true },
-    { id: "yawan", name: "Yawan", active: true },
-    { id: "vini", name: "Vini", active: true }
-];
+export function formatTimeKey(time) {
+    return time.replace(":", "-");
+}
 
 function normalizeActive(value) {
     if (value === undefined) return true;
@@ -43,9 +13,9 @@ function normalizeActive(value) {
     return value;
 }
 
-function normalizeCollection(value, defaults, normalizeItem) {
+function normalizeCollection(value, normalizeItem) {
     if (value === null || value === undefined) {
-        return defaults.map(item => ({ ...item }));
+        return [];
     }
 
     if (typeof value !== "object" || Array.isArray(value)) {
@@ -62,7 +32,7 @@ function normalizeCollection(value, defaults, normalizeItem) {
 }
 
 export function normalizeProfessionals(value) {
-    return normalizeCollection(value, DEFAULT_PROFESSIONALS, (id, item) => {
+    return normalizeCollection(value, (id, item) => {
         const name = typeof item.name === "string" ? item.name.trim() : "";
 
         if (!name) {
@@ -78,7 +48,7 @@ export function normalizeProfessionals(value) {
 }
 
 export function normalizeServices(value) {
-    return normalizeCollection(value, DEFAULT_SERVICES, (id, item) => {
+    return normalizeCollection(value, (id, item) => {
         const name = typeof item.name === "string" ? item.name.trim() : "";
         const description =
             typeof item.description === "string" ? item.description.trim() : "";

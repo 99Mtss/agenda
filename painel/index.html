@@ -211,7 +211,7 @@
                     type="text"
                     id="professional-name"
                     maxlength="60"
-                    placeholder="Ex.: João Silva"
+                    placeholder="Nome do profissional"
                     required
                   >
                   <button type="submit" class="settings-submit" id="professional-submit">
@@ -243,7 +243,7 @@
                   type="text"
                   id="service-name"
                   maxlength="70"
-                  placeholder="Ex.: Corte masculino"
+                  placeholder="Nome do serviço"
                   required
                 >
 
@@ -275,7 +275,6 @@
                       id="service-duration"
                       min="30"
                       step="30"
-                      value="30"
                       required
                     >
                   </div>
@@ -296,36 +295,67 @@
               </ul>
             </section>
 
-            <section class="settings-card settings-branding" aria-labelledby="branding-heading">
+            <section class="settings-card" aria-labelledby="availability-heading">
               <div class="settings-card-heading">
                 <div>
-                  <h3 id="branding-heading">Logo da empresa</h3>
-                  <p>A logo aparece no cabeçalho, no destaque circular e no rodapé do site.</p>
+                  <h3 id="availability-heading">Bloqueios da agenda</h3>
+                  <p>Feche uma data inteira ou bloqueie uma faixa de horários.</p>
                 </div>
-                <i class="fa-regular fa-image" aria-hidden="true"></i>
+                <i class="fa-solid fa-calendar-xmark" aria-hidden="true"></i>
               </div>
 
-              <div class="branding-controls">
-                <div
-                  class="branding-preview"
-                  id="business-logo-preview"
-                  data-fallback="B."
-                  aria-label="Prévia da logo da empresa"
-                >B.</div>
-                <div class="branding-upload">
-                  <label for="business-logo-file">Escolha uma imagem do dispositivo</label>
-                  <input
-                    type="file"
-                    id="business-logo-file"
-                    accept="image/png,image/jpeg,image/webp"
-                  >
-                  <small>PNG, JPG ou WebP · até 5 MB</small>
-                  <button type="button" class="settings-submit" id="upload-business-logo">
-                    Salvar logo
+              <form class="settings-form" id="availability-block-form">
+                <label for="availability-block-date">Data</label>
+                <input type="date" id="availability-block-date" required>
+
+                <label for="availability-block-mode">O que deseja bloquear?</label>
+                <select id="availability-block-mode">
+                  <option value="day">O dia inteiro</option>
+                  <option value="hours">Uma faixa de horários</option>
+                </select>
+
+                <div class="settings-form-row settings-service-fields" id="availability-time-range" hidden>
+                  <div>
+                    <label for="availability-block-start">A partir de</label>
+                    <input
+                      type="time"
+                      id="availability-block-start"
+                      min="00:00"
+                      max="23:30"
+                      step="1800"
+                      value="12:00"
+                    >
+                  </div>
+                  <div>
+                    <label for="availability-block-end">Até (não incluso)</label>
+                    <input
+                      type="time"
+                      id="availability-block-end"
+                      min="00:30"
+                      max="23:30"
+                      step="1800"
+                      value="18:00"
+                    >
+                  </div>
+                </div>
+
+                <p class="settings-help" id="availability-block-help">
+                  A faixa bloqueada começa no primeiro horário e termina antes do horário final.
+                  Os horários são organizados em intervalos de 30 minutos.
+                </p>
+
+                <div class="settings-form-actions">
+                  <button type="submit" class="settings-submit" id="availability-block-submit">
+                    Bloquear agenda
                   </button>
                 </div>
-              </div>
+              </form>
+
+              <ul class="settings-list" id="availability-blocks-list" aria-live="polite">
+                <li class="settings-list-empty">Carregando bloqueios...</li>
+              </ul>
             </section>
+
           </div>
         </section>
 

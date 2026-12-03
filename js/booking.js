@@ -5,6 +5,7 @@
 ========================================= */
 
 import {
+    auth,
     database,
     ref,
     get,
@@ -14,9 +15,12 @@ import {
 } from "./firebase.js";
 
 import {
-    DEFAULT_SERVICES,
-    DEFAULT_PROFESSIONALS,
+    signInAnonymously
+} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+
+import {
     SLOT_INTERVAL,
+    formatTimeKey,
     normalizeProfessionals,
     normalizeServices
 } from "./catalog.js";
@@ -25,8 +29,9 @@ import {
    CONFIGURAÇÕES INICIAIS
 ========================================= */
 
-let SERVICES = DEFAULT_SERVICES.map(service => ({ ...service }));
-let PROFESSIONALS = DEFAULT_PROFESSIONALS.map(professional => ({ ...professional }));
+let SERVICES = [];
+let PROFESSIONALS = [];
+const BUSINESS_LOGO_PATH = "./assets/agenda-barber-logo.png";
 
 // Horários de funcionamento.
 // 0 = Domingo | 1 = Segunda | 6 = Sábado
@@ -156,11 +161,6 @@ function formatDate(date) {
 }
 
 
-function formatTimeKey(time) {
-    return time.replace(":", "-");
-}
-
-
 function formatDateBR(dateString) {
     const [year, month, day] = dateString.split("-");
 
@@ -199,35 +199,19 @@ function getInitials(name) {
         .join("");
 }
 
-function applyBusinessLogo(logoUrl) {
-    if (logoUrl) {
-        let parsedLogoUrl;
-
-        try {
-            parsedLogoUrl = new URL(logoUrl);
-        } catch {
-            throw new TypeError("A URL da logo da empresa é inválida.");
-        }
-
-        if (parsedLogoUrl.protocol !== "https:") {
-            throw new TypeError("A logo da empresa precisa usar uma conexão HTTPS.");
-        }
-
-        logoUrl = parsedLogoUrl.href;
-    }
-
+function applyBusinessLogo(logoPath) {
     document.querySelectorAll("[data-business-logo]").forEach(element => {
         const fallback = element.dataset.fallback || "B.";
         element.replaceChildren();
 
-        if (!logoUrl) {
+        if (!logoPath) {
             element.textContent = fallback;
             element.classList.remove("has-business-logo");
             return;
         }
 
         const image = document.createElement("img");
-        image.src = logoUrl;
+        image.src = logoPath;
         image.alt = "";
         image.setAttribute("aria-hidden", "true");
         image.addEventListener("error", () => {
@@ -240,6 +224,8 @@ function applyBusinessLogo(logoUrl) {
         element.classList.add("has-business-logo");
     });
 }
+
+applyBusinessLogo(BUSINESS_LOGO_PATH);
 
 
 function showFeedback(message, type = "error") {
@@ -455,7 +441,6 @@ function loadSiteSettings() {
                 }
 
                 updateStepButtons();
-                applyBusinessLogo(settings.branding?.logoUrl || "");
             } catch (error) {
                 console.error("Erro ao aplicar as configurações da empresa:", error);
             }
@@ -1020,9 +1005,14 @@ async function renderAvailableTimes() {
         );
 
         const legacySlotsReference = ref(database, `slots/${dateString}`);
-        const [snapshot, legacySnapshot] = await Promise.all([
+        const availabilityBlockReference = ref(
+            database,
+            `siteSettings/availabilityBlocks/${dateString}`
+        );
+        const [snapshot, legacySnapshot, availabilityBlockSnapshot] = await Promise.all([
             get(slotsReference),
-            get(legacySlotsReference)
+            get(legacySlotsReference),
+            get(availabilityBlockReference)
         ]);
 
         const occupiedSlots = snapshot.exists()
@@ -1031,6 +1021,8 @@ async function renderAvailableTimes() {
         const legacyOccupiedSlots = legacySnapshot.exists()
             ? legacySnapshot.val()
             : {};
+        const availabilityBlock = availabilityBlockSnapshot.val() || {};
+        const blockedSlots = availabilityBlock.slots || {};
 
         if (
             selectedDate !== dateString ||
@@ -1039,10 +1031,27 @@ async function renderAvailableTimes() {
             return;
         }
 
+        if (availabilityBlock.fullDay === true) {
+            selectedTime = null;
+            timeOptions.innerHTML = `
+                <p class="empty-message">
+                    A barbearia está fechada nesta data. Escolha outro dia.
+                </p>
+            `;
+            updateStepButtons();
+            return;
+        }
+
         const serviceDuration = selectedService?.duration || SLOT_INTERVAL;
         const availableTimes = generateTimeSlots(dateString).filter(time =>
-            serviceFitsBusinessHours(dateString, time, serviceDuration)
+            serviceFitsBusinessHours(dateString, time, serviceDuration) &&
+            !getServiceSlotKeys(time, serviceDuration)
+                .some(timeKey => blockedSlots[timeKey] === true)
         );
+
+        if (selectedTime && !availableTimes.includes(selectedTime)) {
+            selectedTime = null;
+        }
 
         timeOptions.innerHTML = "";
 
@@ -1053,6 +1062,7 @@ async function renderAvailableTimes() {
                 </p>
             `;
 
+            updateStepButtons();
             return;
         }
 
@@ -1276,7 +1286,7 @@ async function confirmBooking(event) {
 
     confirmButton.textContent = "Confirmando...";
 
-    const reservationToken = `${Date.now()}_${Math.random().toString(36).slice(2)}`;
+    let reservationToken = null;
     const reservedSlotReferences = [];
     let appointmentSaved = false;
 
@@ -1286,6 +1296,30 @@ async function confirmBooking(event) {
             selectedTime,
             selectedService.duration
         );
+        const availabilityBlockSnapshot = await get(
+            ref(database, `siteSettings/availabilityBlocks/${selectedDate}`)
+        );
+        const availabilityBlock = availabilityBlockSnapshot.val() || {};
+        const blockedSlots = availabilityBlock.slots || {};
+
+        if (
+            availabilityBlock.fullDay === true ||
+            slotKeys.some(slotKey => blockedSlots[slotKey] === true)
+        ) {
+            showFeedback("Esse período foi bloqueado. Escolha outro horário.");
+            selectedTime = null;
+            changeStep(2);
+            await renderAvailableTimes();
+            return;
+        }
+
+        await auth.authStateReady();
+
+        const bookingUser = auth.currentUser ||
+            (await signInAnonymously(auth)).user;
+        reservationToken =
+            `${bookingUser.uid}_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+
         const slotReferences = slotKeys.map(slotKey =>
             ref(
                 database,
@@ -1341,6 +1375,7 @@ async function confirmBooking(event) {
             timeKey: timeKey,
             storageKey: storageKey,
             slotKeys,
+            reservationToken,
             notes: notes,
             status: "pendente",
             createdAt: Date.now()
@@ -1365,9 +1400,18 @@ async function confirmBooking(event) {
 
         console.error("Erro ao realizar agendamento:", error);
 
-        showFeedback(
-            "Não foi possível concluir o agendamento. Verifique sua conexão e tente novamente."
-        );
+        if (error?.code === "PERMISSION_DENIED") {
+            showFeedback(
+                "Esse horário não está mais disponível. Escolha outro horário."
+            );
+            selectedTime = null;
+            changeStep(2);
+            await renderAvailableTimes();
+        } else {
+            showFeedback(
+                "Não foi possível concluir o agendamento. Verifique sua conexão e tente novamente."
+            );
+        }
 
     } finally {
         isSubmitting = false;
