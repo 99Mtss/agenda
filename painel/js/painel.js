@@ -22,8 +22,11 @@ import {
   signOut
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 
-// UID autorizado
-const OWNER_UID = "JyjJrQs0MXh8CPWhG7JGl5SZK8O2";
+// Usuários autorizados a acessar o painel
+const AUTHORIZED_UIDS = [
+  "JyjJrQs0MXh8CPWhG7JGl5SZK8O2", // Proprietário
+  "hhDhhMSxcvcVRtovVWAgF1XdEcx1"  // Segundo administrador
+];
 
 // Elementos principais
 const appointmentsList = document.getElementById("appointments-list");
@@ -1631,17 +1634,23 @@ if (logoutButton) {
 // =========================================
 
 onAuthStateChanged(auth, async user => {
+
   if (!user) {
     window.location.href = "login.html";
     return;
   }
 
-  if (user.uid !== OWNER_UID) {
+  // Verificar se o usuário está autorizado
+  if (!AUTHORIZED_UIDS.includes(user.uid)) {
     await signOut(auth);
     window.location.href = "login.html";
     return;
   }
 
+  console.log("Administrador autorizado:", user.uid);
+
+  // Carregar painel
   loadAppointments();
   loadSettings();
+
 });
