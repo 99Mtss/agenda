@@ -7,8 +7,16 @@ import {
   signOut
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 
-// UID autorizado do proprietário
-const OWNER_UID = "JyjJrQs0MXh8CPWhG7JGl5SZK8O2";
+// Usuários autorizados a acessar o painel
+const AUTHORIZED_UIDS = [
+  "JyjJrQs0MXh8CPWhG7JGl5SZK8O2", // Proprietário
+  "hhDhhMSxcvcVRtovVWAgF1XdEcx1"  // Usuário autorizado
+];
+
+// Verificar autorização
+function isAuthorized(user) {
+  return user && AUTHORIZED_UIDS.includes(user.uid);
+}
 
 // Elementos
 const loginForm = document.getElementById("login-form");
@@ -51,7 +59,7 @@ function setLoading(loading) {
     : "Entrar no painel";
 }
 
-// Traduzir erros do Firebase
+// Traduzir erros
 function getErrorMessage(error) {
   const messages = {
     "auth/invalid-credential":
@@ -81,7 +89,7 @@ function getErrorMessage(error) {
 onAuthStateChanged(auth, async (user) => {
   if (!user) return;
 
-  if (user.uid === OWNER_UID) {
+  if (isAuthorized(user)) {
     window.location.href = "index.html";
     return;
   }
@@ -127,8 +135,7 @@ if (loginForm) {
         password
       );
 
-      // Verificar se é o proprietário autorizado
-      if (result.user.uid !== OWNER_UID) {
+      if (!isAuthorized(result.user)) {
         await signOut(auth);
 
         showFeedback(
@@ -144,7 +151,6 @@ if (loginForm) {
 
     } catch (error) {
       console.error("Erro no login:", error);
-
       showFeedback(getErrorMessage(error));
 
     } finally {
